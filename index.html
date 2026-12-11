@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>ORBIS</title>
+<style>
+@property --c1{syntax:"<color>";inherits:true;initial-value:#3a3a40}
+@property --c2{syntax:"<color>";inherits:true;initial-value:#17171a}
+:root{transition:--c1 1.2s,--c2 1.2s}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{min-height:100vh;min-height:100dvh;color:#fff;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+ background:radial-gradient(120% 80% at 50% 25%,var(--c1),var(--c2) 55%,#08080a 100%) fixed #08080a}
+main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+ padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);text-align:center}
+.deck{position:relative;width:min(86vw,58vh,520px);aspect-ratio:1}
+.disc{position:absolute;inset:0;border-radius:50%;box-shadow:0 24px 60px rgba(0,0,0,.55);
+ background:repeating-radial-gradient(circle,#111113 0 2px,#1c1c1f 2px 3px);animation:spin 1.8s linear infinite;animation-play-state:paused}
+.playing .disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.art{position:absolute;inset:22%;border-radius:50%;overflow:hidden;background:var(--c1)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.hole{position:absolute;inset:48.4%;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from 20deg,transparent 0 8%,rgba(255,255,255,.13) 13%,transparent 20% 55%,rgba(255,255,255,.09) 63%,transparent 72%)}
+.arm{position:absolute;right:1%;top:-2%;width:26%;height:70%;transform-origin:78% 10%;transform:rotate(-22deg);transition:transform .9s ease;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+.info{width:min(100%,520px)}
+h1{margin:0 0 6px;font-size:22px;line-height:1.35;overflow-wrap:anywhere}
+p{margin:0;color:rgba(255,255,255,.72);line-height:1.6;overflow-wrap:anywhere}
+.bar{height:3px;background:rgba(255,255,255,.2);border-radius:2px;margin-top:16px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff}
+a{color:#fff}
+#open{display:inline-block;margin-top:12px;font-size:13px}
+button,input{font:inherit;color:#fff;border-radius:14px;min-height:48px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);padding:0 18px}
+button{cursor:pointer}
+.primary{background:#fff;color:#000;border:0;font-weight:600}
+#setup{width:min(100%,440px);display:flex;flex-direction:column;gap:12px}
+#setup input{width:100%;font-size:16px}
+code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-radius:10px;word-break:break-all;-webkit-user-select:all;user-select:all}
+.small{font-size:13px}
+#logout{font-size:12px;min-height:36px;background:none;color:rgba(255,255,255,.6)}
+#msg{font-size:13px;color:#ffd0d0;min-height:1em}
+@media (orientation:landscape) and (max-height:600px){
+ main{flex-direction:row;flex-wrap:wrap;gap:32px}.deck{width:min(78vh,46vw)}.info{width:min(40vw,420px)}}
+@media (prefers-reduced-motion:reduce){.disc{animation:none}}
+</style>
+</head>
+<body>
+<main>
+ <section id="setup" hidden>
+  <h1 style="letter-spacing:.3em">ORBIS</h1>
+  <p class="small">Spotifyの開発者ダッシュボードで作ったアプリに、下のURLを「Redirect URI」として登録してください。</p>
+  <code id="uri"></code>
+  <input id="cid" placeholder="Client ID を貼り付け" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="primary" id="login">Spotifyでログイン</button>
+  <button id="demo">ログインせずに見た目を試す</button>
+ </section>
+
+ <div class="deck" id="deck" hidden>
+  <div class="disc">
+   <div class="art"><img id="art" alt="" crossorigin="anonymous"></div>
+  </div>
+  <div class="shine"></div>
+  <div class="hole"></div>
+  <svg class="arm" id="arm" viewBox="0 0 100 270" aria-hidden="true">
+   <path d="M78 27 L78 170 L38 238" fill="none" stroke="#c9c9ce" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+   <circle cx="78" cy="27" r="20" fill="#2a2a2e" stroke="#c9c9ce" stroke-width="4"/>
+   <rect x="25" y="228" width="24" height="38" rx="5" fill="#e8e8ec" transform="rotate(30 37 247)"/>
+  </svg>
+ </div>
+ <section class="info" id="info" hidden>
+  <h1 id="title"></h1>
+  <p id="artist"></p>
+  <div class="bar"><i id="prog"></i></div>
+  <a id="open" target="_blank" rel="noopener">Spotifyで開く</a><br>
+  <button id="logout">ログアウト</button>
+ </section>
+ <div id="msg" role="status"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const REDIRECT=location.origin+location.pathname;
+const store={get:k=>{try{return localStorage.getItem('record.'+k)}catch(e){return null}},
+ set:(k,v)=>{try{localStorage.setItem('record.'+k,v)}catch(e){}},
+ del:k=>{try{localStorage.removeItem('record.'+k)}catch(e){}}};
+const say=t=>$('msg').textContent=t||'';
+let timer=null,state={id:null,playing:false,pos:0,dur:0,at:0},demo=false;
+
+/* ---- ログイン (Authorization Code + PKCE) ---- */
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function login(){
+ const id=$('cid').value.trim();
+ if(!id){say('Client IDを入れてください');return}
+ if(!crypto.subtle){say('https:// で開いてください');return}
+ const verifier=b64(crypto.getRandomValues(new Uint8Array(64))),st=b64(crypto.getRandomValues(new Uint8Array(16)));
+ store.set('cid',id);store.set('verifier',verifier);store.set('state',st);
+ const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+ location.assign('https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,
+  scope:'user-read-currently-playing',redirect_uri:REDIRECT,code_challenge_method:'S256',code_challenge:challenge,state:st}));
+}
+async function token(params){
+ const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  body:new URLSearchParams({client_id:store.get('cid'),...params})});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const e=new Error(j.error_description||j.error||('HTTP '+r.status));e.fatal=j.error==='invalid_grant'||j.error==='invalid_client';throw e}
+ store.set('access',j.access_token);store.set('expires',Date.now()+(j.expires_in-60)*1000);
+ if(j.refresh_token)store.set('refresh',j.refresh_token);
+}
+const refresh=()=>token({grant_type:'refresh_token',refresh_token:store.get('refresh')});
+function logout(text){
+ clearTimeout(timer);['access','refresh','expires','verifier','state'].forEach(store.del);
+ demo=false;state={id:null,playing:false,pos:0,dur:0,at:0};
+ $('deck').hidden=$('info').hidden=true;$('setup').hidden=false;document.body.classList.remove('playing');colors();say(text);
+}
+
+/* ---- 再生中の曲 ---- */
+async function poll(){
+ clearTimeout(timer);
+ if(demo||document.hidden||!store.get('refresh'))return;
+ let wait=3000;
+ try{
+  if(Date.now()>+store.get('expires'))await refresh();
+  const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode',
+   {headers:{Authorization:'Bearer '+store.get('access')},cache:'no-store'});
+  if(r.status===204){idle();say('')}
+  else if(r.status===401){store.set('expires',0);wait=1500}
+  else if(r.status===429){wait=(+r.headers.get('Retry-After')||10)*1000;say('混み合っています。少し待ちます')}
+  else if(r.status===403){logout('アクセスが拒否されました。ダッシュボードのUser Managementに自分のアカウントが登録されているか、Premiumかを確認してください');return}
+  else if(!r.ok)throw new Error('HTTP '+r.status);
+  else{show(await r.json());say('')}
+ }catch(e){
+  if(e.fatal){logout('もう一度ログインしてください（'+e.message+'）');return}
+  say('取得できませんでした：'+e.message);wait=8000;
+ }
+ clearTimeout(timer);timer=setTimeout(poll,wait);
+}
+function idle(){
+ state={id:null,playing:false,pos:0,dur:0,at:0};
+ $('title').textContent='何も再生していません';$('artist').textContent='Spotifyで曲を流してください';
+ $('art').removeAttribute('src');$('open').hidden=true;colors();paint();
+}
+function show(d){
+ const t=d.item;
+ if(!t){idle();return}   /* 広告など */
+ const id=t.id||t.uri;
+ state.playing=d.is_playing;state.pos=d.progress_ms||0;state.dur=t.duration_ms;state.at=Date.now();
+ if(id!==state.id){
+  state.id=id;
+  $('title').textContent=t.name;
+  $('artist').textContent=t.artists?t.artists.map(a=>a.name).join(', '):(t.show?t.show.name:'');
+  const imgs=(t.album?t.album.images:t.images)||[];
+  const url=imgs[0]&&imgs[0].url;
+  if(url)$('art').src=url;else{$('art').removeAttribute('src');colors()}
+  const link=t.external_urls&&t.external_urls.spotify;
+  $('open').hidden=!link;if(link)$('open').href=link;
+ }
+ paint();
+}
+function paint(){
+ document.body.classList.toggle('playing',state.playing);
+ const now=state.pos+(state.playing?Date.now()-state.at:0),r=state.dur?Math.min(1,now/state.dur):0;
+ $('prog').style.width=r*100+'%';
+ /* 再生中は針が盤に乗り、曲が進むほど内側へ */
+ $('arm').style.transform='rotate('+(state.playing?-10+r*14:-22)+'deg)';
+}
+setInterval(()=>{if(state.playing)paint()},500);
+
+/* ---- ジャケットから色を拾う ---- */
+function colors(c1,c2){
+ const s=document.documentElement.style;
+ if(c1){s.setProperty('--c1',c1);s.setProperty('--c2',c2)}else{s.removeProperty('--c1');s.removeProperty('--c2')}
+}
+function pick(img){
+ const cv=document.createElement('canvas');cv.width=cv.height=48;
+ const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,48,48);
+ const d=g.getImageData(0,0,48,48).data,map=new Map();
+ for(let i=0;i<d.length;i+=4){
+  const [r,gr,b]=[d[i],d[i+1],d[i+2]],max=Math.max(r,gr,b),min=Math.min(r,gr,b);
+  const key=(r>>5)<<6|(gr>>5)<<3|(b>>5),e=map.get(key)||{r:0,g:0,b:0,n:0,w:0};
+  /* 面積が広くて鮮やかな色を優先 */
+  e.r+=r;e.g+=gr;e.b+=b;e.n++;e.w+=.15+(max?(max-min)/max:0)*(max/255);map.set(key,e);
+ }
+ const list=[...map.values()].sort((a,b)=>b.w-a.w).map(e=>[e.r/e.n,e.g/e.n,e.b/e.n]);
+ const first=list[0],second=list.find(c=>Math.hypot(c[0]-first[0],c[1]-first[1],c[2]-first[2])>90)||first;
+ /* 白文字が読めるように明るさを抑える */
+ const tone=(c,limit)=>{const l=.2126*c[0]+.7152*c[1]+.0722*c[2],k=l>limit?limit/l:1;return 'rgb('+c.map(v=>Math.round(v*k)).join(',')+')'};
+ return [tone(first,105),tone(second,60)];
+}
+$('art').onload=()=>{try{colors(...pick($('art')))}catch(e){colors()}};
+
+/* ---- デモ ---- */
+function startDemo(){
+ demo=true;ui();
+ const cv=document.createElement('canvas');cv.width=cv.height=300;const g=cv.getContext('2d');
+ g.fillStyle='#d9482f';g.fillRect(0,0,300,300);g.fillStyle='#1f5f8b';g.beginPath();g.arc(190,180,95,0,7);g.fill();
+ g.fillStyle='#f2c14e';g.fillRect(40,45,90,90);
+ show({is_playing:true,progress_ms:40000,item:{id:'demo',name:'デモ曲',duration_ms:200000,artists:[{name:'画面をタップで再生／停止'}],images:[{url:cv.toDataURL()}]}});
+ $('logout').textContent='デモを終わる';
+}
+$('deck').onclick=()=>{if(!demo)return;if(state.playing)state.pos+=Date.now()-state.at;state.at=Date.now();state.playing=!state.playing;paint()};
+
+/* ---- 起動 ---- */
+function ui(){$('setup').hidden=true;$('deck').hidden=$('info').hidden=false;$('logout').textContent='ログアウト'}
+async function wake(){try{await navigator.wakeLock.request('screen')}catch(e){}}  /* 画面を消さない */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();poll()}else clearTimeout(timer)});
+$('login').onclick=login;$('demo').onclick=startDemo;$('logout').onclick=()=>logout('');
+(async()=>{
+ $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
+ const q=new URLSearchParams(location.search),code=q.get('code'),err=q.get('error');
+ if(code||err){
+  history.replaceState(null,'',REDIRECT);
+  if(err){$('setup').hidden=false;say('ログインがキャンセルされました');return}
+  if(q.get('state')!==store.get('state')){$('setup').hidden=false;say('もう一度ログインしてください');return}
+  try{await token({grant_type:'authorization_code',code,redirect_uri:REDIRECT,code_verifier:store.get('verifier')})}
+  catch(e){$('setup').hidden=false;say('ログインに失敗しました：'+e.message);return}
+ }
+ if(store.get('refresh')){ui();idle();wake();poll()}else $('setup').hidden=false;
+})();
+</script>
+</body>
+</html>
