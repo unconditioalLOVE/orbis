@@ -54,6 +54,8 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align
 .art{position:absolute;inset:22%;border-radius:50%;overflow:hidden;background:var(--c1)}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .hole{position:absolute;inset:48.4%;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.hole{transition:box-shadow .35s ease}
+body.player.fixed .hole{box-shadow:0 0 0 2px rgba(255,255,255,.62)}
 .platter,.turn{position:absolute;inset:0}
 /* Stationary light on the vinyl: the label remains untouched. */
 .platter::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
@@ -110,20 +112,24 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
  body.player #msg{align-self:flex-start}}
 @media (display-mode:standalone){body,main{min-height:100vh}}
 @media (prefers-reduced-motion:reduce){.disc,body.player::before{animation:none}:root{transition:none}}
-
-/* Blend the reserved iOS bottom strip into the visible interface.
-   Keep the viewport dimensions and all interaction geometry unchanged. */
-@media (display-mode:standalone), (display-mode:fullscreen){
- body.player{background-color:var(--c2)}
- body.player::after{background:
-  linear-gradient(to bottom,transparent 76%,var(--c2) 100%),
-  radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
+/* Match the iOS reserved bottom area to the visible background.
+   Keep all viewport and content geometry unchanged. */
+html.orbis-player.standalone{
+ --edge:var(--c1);
+ --edge:color-mix(in srgb, color-mix(in srgb,var(--c1) 50%,var(--c3)) 58%,color-mix(in srgb,var(--c2) 65%,var(--c4)));
+ background-color:var(--edge);
 }
-@media (display-mode:standalone) and (max-width:560px), (display-mode:fullscreen) and (max-width:560px){
- html:has(body.player #sheet:not([hidden])),
- body.player:has(#sheet:not([hidden])){background-color:#121215}
- body.player .panel{background:linear-gradient(to bottom,rgba(18,18,21,.96) 0%,#121215 88%)}
+html.orbis-player.standalone body.player{background-color:var(--edge)}
+html.orbis-player.standalone body.player::after{background:
+ linear-gradient(to bottom,transparent 85%,var(--edge) 99%),
+ radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
+/* Full-width mobile sheet: match the system strip to the solid panel bottom. */
+@media (max-width:560px){
+ html.orbis-player.standalone.menu-open,
+ html.orbis-player.standalone.menu-open body.player{background-color:#121215}
+ html.orbis-player.standalone .panel{background:linear-gradient(to bottom,rgba(18,18,21,.96) 0%,#121215 88%)}
 }
+@media (prefers-reduced-motion:reduce){.hole{transition:none}}
 </style>
 </head>
 <body>
@@ -233,7 +239,7 @@ const refresh=()=>token({grant_type:'refresh_token',refresh_token:store.get('ref
 function logout(text){
  clearTimeout(timer);gen++;swap++;swapping=false;closeList();['access','refresh','expires','verifier','state','scope'].forEach(store.del);
  demo=false;state={id:null,playing:false,pos:0,dur:0,at:0};
- $('deck').hidden=$('info').hidden=true;$('setup').hidden=false;document.body.classList.remove('playing','player','quiet');colors();say(text);
+ $('deck').hidden=$('info').hidden=true;$('setup').hidden=false;document.body.classList.remove('playing','player','quiet');setFixed(false);cancelGesture();document.documentElement.classList.remove('orbis-player','menu-open');colors();say(text);
 }
 
 /* ---- 再生中の曲 ---- */
@@ -377,7 +383,11 @@ async function act(kind){
  gen++;clearTimeout(timer);timer=setTimeout(poll,800);
 }
 const SEC_PER_TURN=15;   /* 盤を1周回すと何秒進むか */
-let down=null,turned=0;
+let down=null,turned=0,fixed=false;
+const HOLD_MS=1500;
+function setFixed(value){fixed=value;document.body.classList.toggle('fixed',value)}
+function clearHold(s){if(s){clearTimeout(s.hold);s.hold=null}}
+function cancelGesture(){const s=down;down=null;clearHold(s);if(s&&s.scrub)endScrub(s,false)}
 const mmss=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 function onDisc(x,y){
  const r=$('deck').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -386,10 +396,16 @@ function onDisc(x,y){
 addEventListener('pointerdown',e=>{
  if(down||!document.body.classList.contains('player')||!e.isPrimary||e.target.closest('button,.sheet')){return}
  const c=onDisc(e.clientX,e.clientY);
- down={x:e.clientX,y:e.clientY,t:Date.now(),c,scrub:false,angle:c?Math.atan2(e.clientY-c.cy,e.clientX-c.cx):0,total:0,pos:0};
+ down={x:e.clientX,y:e.clientY,t:Date.now(),c,scrub:false,angle:c?Math.atan2(e.clientY-c.cy,e.clientX-c.cx):0,total:0,pos:0,pointer:e.pointerId,held:false,hold:null};
+ if(c){const s=down;s.hold=setTimeout(()=>{
+  if(down!==s||s.scrub||document.hidden||!document.body.classList.contains('player'))return;
+  s.held=true;setFixed(!fixed);
+ },HOLD_MS)}
 });
 addEventListener('pointermove',e=>{
- if(!down||!down.c||!e.isPrimary)return;
+ if(!down||!down.c||!e.isPrimary||e.pointerId!==down.pointer)return;
+ if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>=12)clearHold(down);
+ if(down.held||fixed)return;
  const a=Math.atan2(e.clientY-down.c.cy,e.clientX-down.c.cx);
  if(!down.scrub){
   if(Math.hypot(e.clientX-down.x,e.clientY-down.y)<12||state.id===null)return;
@@ -418,12 +434,14 @@ function endScrub(s,apply){
  document.body.classList.remove('scrub');$('time').textContent='';
  if(apply&&state.id===s.track)seek(Math.max(0,s.pos+s.total));else{paint();poll()}
 }
-addEventListener('pointercancel',e=>{if(!e.isPrimary||!down)return;const s=down;down=null;if(s.scrub)endScrub(s,false)});
+addEventListener('pointercancel',e=>{if(!e.isPrimary||!down||e.pointerId!==down.pointer)return;cancelGesture()});
+addEventListener('blur',()=>{if(down&&!down.scrub)cancelGesture()});
 addEventListener('pointerup',e=>{
- if(!down||!e.isPrimary)return;
- const dx=e.clientX-down.x,dy=e.clientY-down.y,s=down;down=null;
+ if(!down||!e.isPrimary||e.pointerId!==down.pointer)return;
+ const dx=e.clientX-down.x,dy=e.clientY-down.y,s=down;down=null;clearHold(s);
+ if(s.held||(fixed&&s.c))return;
  if(s.scrub){endScrub(s,true);return}
- if(!s.c&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)act(dx<0?'next':'prev');
+ if(!s.c&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){if(!fixed)act(dx<0?'next':'prev')}
  else if(!s.c&&dy<-60&&-dy>Math.abs(dx)*1.3)openList();
  else if(!s.c&&dy>60&&dy>Math.abs(dx)*1.3)cycleRepeat();
  else if(Math.hypot(dx,dy)<12&&Date.now()-s.t<500){if(s.c)act('toggle');else wakeText()}
@@ -444,7 +462,7 @@ async function cycleRepeat(){
 
 /* ---- プレイリスト ---- */
 let listReq=0;
-function closeList(){listReq++;$('sheet').hidden=true}
+function closeList(){listReq++;$('sheet').hidden=true;document.documentElement.classList.remove('menu-open')}
 function note(text){const p=document.createElement('p');p.textContent=text;p.style.padding='8px 4px';$('list').appendChild(p)}
 function row(name,o,onclick){
  const b=document.createElement('button'),i=document.createElement(o.img?'img':'span'),n=document.createElement('span'),t=document.createElement('b');
@@ -454,7 +472,7 @@ function row(name,o,onclick){
  b.append(i,n);b.onclick=onclick;$('list').appendChild(b);
 }
 function view(title,back){
- $('sheet').hidden=false;$('head').textContent=title;$('back').hidden=!back;$('list').textContent='';$('list').scrollTop=0;say('');
+ $('sheet').hidden=false;document.documentElement.classList.add('menu-open');$('head').textContent=title;$('back').hidden=!back;$('list').textContent='';$('list').scrollTop=0;say('');
  return ++listReq;
 }
 const thumb=images=>images&&images.length?images[images.length-1].url:null;
@@ -539,9 +557,9 @@ $('sheet').onclick=e=>{if(e.target===$('sheet'))closeList()};
 ['gesturestart','dblclick','contextmenu'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest('input,code'))e.preventDefault()},{passive:false}));
 
 /* ---- 起動 ---- */
-function ui(){$('setup').hidden=true;$('deck').hidden=$('info').hidden=false;document.body.classList.add('player');wakeText()}
+function ui(){$('setup').hidden=true;$('deck').hidden=$('info').hidden=false;document.body.classList.add('player');document.documentElement.classList.add('orbis-player');document.documentElement.classList.toggle('standalone',!!navigator.standalone||matchMedia('(display-mode:standalone), (display-mode:fullscreen)').matches);wakeText()}
 async function wake(){try{await navigator.wakeLock.request('screen')}catch(e){}}  /* 画面を消さない */
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();poll()}else clearTimeout(timer)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();poll()}else{if(down&&!down.scrub)cancelGesture();clearTimeout(timer)}});
 $('login').onclick=login;$('demo').onclick=startDemo;$('exit').onclick=()=>{$('exit').hidden=true;logout('')};
 (async()=>{
  $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
