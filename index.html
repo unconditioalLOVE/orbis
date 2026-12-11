@@ -21,8 +21,9 @@ body.player{overflow:hidden;overscroll-behavior:none}
 body.player *{touch-action:none}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%}
+html{background:var(--c2)}
 body{min-height:100vh;min-height:100dvh;color:#fff;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
- background:radial-gradient(120% 80% at 50% 25%,var(--c1),var(--c2) 55%,#08080a 100%) fixed #08080a}
+ background:radial-gradient(130% 55% at 40% 32%,var(--c1),var(--c2) 100%) no-repeat}
 main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
  padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);text-align:center}
 .deck{position:relative;width:min(86vw,58vh,520px);aspect-ratio:1}
@@ -34,23 +35,31 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .hole{position:absolute;inset:48.4%;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .platter,.turn{position:absolute;inset:0}
+.loop{position:absolute;inset:-7px;border-radius:50%;border:2px solid transparent;transition:border-color .4s;pointer-events:none}
+.deck[data-repeat=context] .loop{border-color:rgba(255,255,255,.6)}
+.deck[data-repeat=track] .loop{border-color:#d8483f}
 .scrub .disc{animation-play-state:paused!important}
-.scrub .info{opacity:1}
 #time{margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums;min-height:1.6em}
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
 .panel{width:min(100%,560px);max-height:75vh;max-height:75dvh;display:flex;flex-direction:column;background:rgba(18,18,21,.96);border-radius:24px 24px 0 0;
  padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);animation:up .35s cubic-bezier(.2,.8,.25,1)}
 @keyframes up{from{transform:translateY(100%)}}
-.head{display:flex;justify-content:space-between;align-items:center;padding:0 4px 8px;font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 4px 8px;font-weight:600}
+.head span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list small{display:block;font-size:12px;color:rgba(255,255,255,.55)}
+#list b{display:block;font-weight:400}
+#list button span:last-child{min-width:0;overflow-wrap:anywhere}
 .head button{min-height:36px;font-size:13px}
 #list{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #list button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;padding:6px 4px;min-height:64px}
 #list img,#list .noimg{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#2a2a2f;flex:none}
 #list .liked{display:flex;align-items:center;justify-content:center;font-size:22px;background:#e9e9ec;color:#111}
 body.player .sheet,body.player .sheet *{touch-action:pan-y}
-.arm{position:absolute;right:1%;top:-2%;width:26%;height:70%;transform-origin:78% 10%;transform:rotate(-22deg);transition:transform .9s ease;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
-.info{width:min(100%,520px);transition:opacity .8s}
-.quiet .info{opacity:0}
+.arm{position:absolute;right:1%;top:-2%;width:26%;height:70%;transform-origin:78% 10%;transform:rotate(-17deg);transition:transform .9s ease;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
+.info{width:min(100%,520px)}
+.bar,.hint{transition:opacity .8s}
+.quiet .bar,.quiet .hint,.quiet #exit{opacity:0}
+.scrub .bar{opacity:1}
 .quiet #exit{pointer-events:none}
 .hint{font-size:12px;margin-top:14px;color:rgba(255,255,255,.45)}
 h1{margin:0 0 6px;font-size:22px;line-height:1.35;overflow-wrap:anywhere}
@@ -69,6 +78,13 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
 #msg{font-size:13px;color:#ffd0d0;min-height:1em}
 @media (orientation:landscape) and (max-height:600px){
  main{flex-direction:row;flex-wrap:wrap;gap:32px}.deck{width:min(78vh,46vw)}.info{width:min(40vw,420px)}}
+@media (orientation:portrait){
+ body.player main{justify-content:flex-end;gap:0;overflow:hidden}
+ body.player .deck{flex:none;align-self:flex-end;width:min(120vw,80vh);margin:auto -10px auto 0}
+ body.player .info{align-self:flex-start;text-align:left;margin-bottom:8px}
+ body.player h1{font-size:24px}
+ body.player #msg{align-self:flex-start}}
+@media (display-mode:standalone){body,main{min-height:100vh}}
 @media (prefers-reduced-motion:reduce){.disc{animation:none}}
 </style>
 </head>
@@ -91,6 +107,7 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
     </div>
    </div>
    <div class="hole"></div>
+   <div class="loop"></div>
   </div>
   <svg class="arm" id="arm" viewBox="0 0 100 270" aria-hidden="true">
    <defs>
@@ -134,14 +151,14 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
   <p id="artist"></p>
   <div class="bar"><i id="prog"></i></div>
   <p id="time"></p>
-  <p class="hint">盤をタップで停止・再生、回して早送り<br>盤の外を左右で曲送り、上でプレイリスト</p>
+  <p class="hint">盤：タップで停止・再生、回して早送り<br>余白：左右で曲送り、上で一覧、下でループ</p>
   <button id="exit" hidden>デモを終わる</button>
  </section>
  <div id="msg" role="status"></div>
 </main>
 <div class="sheet" id="sheet" hidden>
  <div class="panel">
-  <div class="head"><span>プレイリスト</span><button id="close">閉じる</button></div>
+  <div class="head"><button id="back" hidden>戻る</button><span id="head"></span><button id="close">閉じる</button></div>
   <div id="list"></div>
  </div>
 </div>
@@ -152,7 +169,7 @@ const store={get:k=>{try{return localStorage.getItem('record.'+k)}catch(e){retur
  set:(k,v)=>{try{localStorage.setItem('record.'+k,v)}catch(e){}},
  del:k=>{try{localStorage.removeItem('record.'+k)}catch(e){}}};
 const say=t=>$('msg').textContent=t||'';
-const SCOPE='user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read';
+const SCOPE='user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read';
 let timer=null,state={id:null,playing:false,pos:0,dur:0,at:0},demo=false,gen=0,dir=1,swap=0,swapping=false,quietTimer=null;
 
 /* ---- ログイン (Authorization Code + PKCE) ---- */
@@ -189,7 +206,7 @@ async function poll(){
  let wait=3000;const mine=gen;
  try{
   if(Date.now()>+store.get('expires'))await refresh();
-  const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode',
+  const r=await fetch('https://api.spotify.com/v1/me/player?additional_types=episode',
    {headers:{Authorization:'Bearer '+store.get('access')},cache:'no-store'});
   if(mine!==gen)return;
   if(r.status===204){idle();say('')}
@@ -214,7 +231,7 @@ function show(d){
  const t=d.item;
  if(!t){idle();return}   /* 広告など */
  const id=t.id||t.uri;
- state.playing=d.is_playing;state.pos=d.progress_ms||0;state.dur=t.duration_ms;state.at=Date.now();
+ state.repeat=d.repeat_state||state.repeat;state.playing=d.is_playing;state.pos=d.progress_ms||0;state.dur=t.duration_ms;state.at=Date.now();
  if(id!==state.id){
   const first=state.id===null;state.id=id;
   const imgs=(t.album?t.album.images:t.images)||[];
@@ -238,7 +255,7 @@ async function change(n,first){
  p.getAnimations().forEach(a=>a.cancel());
  if(first||!p.animate||matchMedia('(prefers-reduced-motion:reduce)').matches){swapping=false;apply(n);return}
  swapping=true;paint();
- const away=x=>({transform:'translateX('+x+'vw)',opacity:0}),here={transform:'translateX(0)',opacity:1};
+ const away=x=>({transform:'translateX('+x*1.8+'vw)',opacity:0}),here={transform:'translateX(0)',opacity:1};
  const out=p.animate([here,away(-70*d)],{duration:420,easing:'cubic-bezier(.5,0,.9,.5)',fill:'forwards'});
  await out.finished.catch(()=>{});if(my!==swap)return;
  await apply(n);if(my!==swap)return;
@@ -248,10 +265,11 @@ async function change(n,first){
 }
 function paint(){
  document.body.classList.toggle('playing',state.playing);
+ $('deck').dataset.repeat=state.repeat||'off';
  const now=state.pos+(state.playing?Date.now()-state.at:0),r=state.dur?Math.min(1,now/state.dur):0;
  $('prog').style.width=r*100+'%';
  /* 再生中は針が盤に乗り、曲が進むほど内側へ */
- $('arm').style.transform='rotate('+(state.playing&&!swapping?-10+r*14:-22)+'deg)';
+ $('arm').style.transform='rotate('+(state.playing&&!swapping?-10+r*14:-17)+'deg)';
 }
 /* 少し経つと文字を消して、レコードと色だけにする */
 function wakeText(){
@@ -290,7 +308,7 @@ function demoTrack(){
  const cv=document.createElement('canvas');cv.width=cv.height=300;const g=cv.getContext('2d');
  g.fillStyle=c[0];g.fillRect(0,0,300,300);g.fillStyle=c[1];g.beginPath();g.arc(190,180,95,0,7);g.fill();
  g.fillStyle=c[2];g.fillRect(40,45,90,90);
- show({is_playing:true,progress_ms:40000,item:{id:'demo'+demoNo,name:'デモ曲 '+(demoNo+1),duration_ms:200000,artists:[{name:'タップとスワイプを試せます'}],images:[{url:cv.toDataURL()}]}});
+ show({is_playing:true,repeat_state:state.repeat||'off',progress_ms:40000,item:{id:'demo'+demoNo,name:'デモ曲 '+(demoNo+1),duration_ms:200000,artists:[{name:'タップとスワイプを試せます'}],images:[{url:cv.toDataURL()}]}});
 }
 function startDemo(){demo=true;ui();$('exit').hidden=false;demoTrack()}
 
@@ -367,58 +385,113 @@ addEventListener('pointerup',e=>{
  if(s.scrub){endScrub(s,true);return}
  if(!s.c&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)act(dx<0?'next':'prev');
  else if(!s.c&&dy<-60&&-dy>Math.abs(dx)*1.3)openList();
+ else if(!s.c&&dy>60&&dy>Math.abs(dx)*1.3)cycleRepeat();
  else if(Math.hypot(dx,dy)<12&&Date.now()-s.t<500){if(s.c)act('toggle');else wakeText()}
 });
+
+let flashTimer=null;
+async function cycleRepeat(){
+ if(state.id===null)return;
+ const next={off:'context',context:'track',track:'off'}[state.repeat||'off'],before=state.repeat;
+ state.repeat=next;paint();wakeText();say('');
+ $('time').textContent={off:'ループ オフ',context:'全体ループ',track:'1曲ループ'}[next];
+ clearTimeout(flashTimer);flashTimer=setTimeout(()=>$('time').textContent='',2000);
+ if(demo)return;
+ gen++;clearTimeout(timer);
+ try{await control('PUT','repeat?state='+next)}catch(e){state.repeat=before;paint();say(e.message)}
+ gen++;clearTimeout(timer);timer=setTimeout(poll,800);
+}
 
 /* ---- プレイリスト ---- */
 let listReq=0;
 function closeList(){listReq++;$('sheet').hidden=true}
 function note(text){const p=document.createElement('p');p.textContent=text;p.style.padding='8px 4px';$('list').appendChild(p)}
-function row(name,url,onclick){
- const b=document.createElement('button'),i=document.createElement(url?'img':'span'),n=document.createElement('span');
- if(url){i.src=url;i.alt='';i.loading='lazy'}else i.className='noimg';
- if(url==='')i.className='noimg liked',i.textContent='♥';
- n.textContent=name;b.append(i,n);b.onclick=onclick;$('list').appendChild(b);
+function row(name,o,onclick){
+ const b=document.createElement('button'),i=document.createElement(o.img?'img':'span'),n=document.createElement('span'),t=document.createElement('b');
+ if(o.img){i.src=o.img;i.alt='';i.loading='lazy'}else{i.className=o.icon?'noimg liked':'noimg';i.textContent=o.icon||''}
+ t.textContent=name;n.appendChild(t);
+ if(o.sub){const m=document.createElement('small');m.textContent=o.sub;n.appendChild(m)}
+ b.append(i,n);b.onclick=onclick;$('list').appendChild(b);
 }
+function view(title,back){
+ $('sheet').hidden=false;$('head').textContent=title;$('back').hidden=!back;$('list').textContent='';$('list').scrollTop=0;say('');
+ return ++listReq;
+}
+const thumb=images=>images&&images.length?images[images.length-1].url:null;
+async function api(url){
+ if(Date.now()>+store.get('expires'))await refresh();
+ const r=await fetch(url.startsWith('http')?url:'https://api.spotify.com/v1/'+url,{headers:{Authorization:'Bearer '+store.get('access')}});
+ if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}
+ return r.json();
+}
+async function pages(url,max){
+ const all=[];
+ while(url&&all.length<max){const j=await api(url);all.push(...j.items.filter(Boolean));url=j.next}
+ return all;
+}
+const likedRow=()=>row('お気に入りの曲',{icon:'♥'},openLiked);
 async function openList(){
- const my=++listReq;$('sheet').hidden=false;$('list').textContent='';say('');
- row('お気に入りの曲','',playLiked);
- if(demo){['朝のプレイリスト','夜のプレイリスト'].forEach((n,i)=>row(n,null,()=>{closeList();if(demoNo!==i){demoNo=i;demoTrack()}}));return}
+ const my=view('プレイリスト',false);likedRow();
+ if(demo){['朝のプレイリスト','夜のプレイリスト'].forEach((n,i)=>row(n,{},()=>{closeList();if(demoNo!==i){demoNo=i;demoTrack()}}));return}
  note('読み込み中…');
  try{
-  if(Date.now()>+store.get('expires'))await refresh();
-  let url='https://api.spotify.com/v1/me/playlists?limit=50',all=[];
-  while(url&&all.length<500){
-   const r=await fetch(url,{headers:{Authorization:'Bearer '+store.get('access')}});
-   if(!r.ok)throw new Error('HTTP '+r.status);
-   const j=await r.json();all.push(...j.items.filter(Boolean));url=j.next;
-  }
+  const all=await pages('me/playlists?limit=50',500);
   if(my!==listReq)return;
-  $('list').textContent='';row('お気に入りの曲','',playLiked);
+  $('list').textContent='';likedRow();
   if(!all.length)note('プレイリストがありません');
-  all.forEach(p=>row(p.name,p.images&&p.images.length?p.images[p.images.length-1].url:null,()=>playList(p.uri)));
- }catch(e){if(my===listReq){$('list').textContent='';row('お気に入りの曲','',playLiked);note('プレイリストを読み込めませんでした（'+e.message+'）')}}
+  all.forEach(p=>row(p.name,{img:thumb(p.images)},()=>openTracks(p)));
+ }catch(e){if(my===listReq){$('list').textContent='';likedRow();note('プレイリストを読み込めませんでした（'+e.message+'）')}}
 }
-async function startPlay(getBody){
+const trackRow=(t,onclick)=>row(t.name,{img:thumb(t.album?t.album.images:t.images),sub:t.artists?t.artists.map(a=>a.name).join(', '):''},onclick);
+const usable=t=>t&&t.uri&&!t.is_local&&t.is_playable!==false;
+const pickRandom=n=>Math.floor(Math.random()*n);
+async function openTracks(p){
+ const my=view(p.name,true);note('読み込み中…');
+ const from=uri=>startPlay(()=>({context_uri:p.uri,offset:{uri}}),false);
+ try{
+  const list=(await pages('playlists/'+p.id+'/items?limit=50',500)).map(x=>x.item||x.track).filter(usable);
+  if(my!==listReq)return;
+  $('list').textContent='';
+  if(!list.length){note('曲がありません');return}
+  row('ランダム再生',{icon:'⇄'},()=>startPlay(()=>({context_uri:p.uri,offset:{uri:list[pickRandom(list.length)].uri}}),true));
+  list.forEach(t=>trackRow(t,()=>from(t.uri)));
+ }catch(e){
+  if(my!==listReq)return;
+  $('list').textContent='';
+  if(e.status!==403&&e.status!==404){note('読み込めませんでした（'+e.message+'）');return}
+  /* 他の人のプレイリストは中身を取得できない */
+  const total=(p.items||p.tracks||{}).total;
+  row('最初から再生',{icon:'▶'},()=>startPlay(()=>({context_uri:p.uri}),false));
+  row('ランダム再生',{icon:'⇄'},()=>startPlay(()=>({context_uri:p.uri,...(total&&{offset:{position:pickRandom(total)}})}),true));
+  note('このプレイリストは中の曲を表示できません');
+ }
+}
+async function openLiked(){
+ const my=view('お気に入りの曲',true);
+ if(demo){note('デモでは表示できません');return}
+ note('読み込み中…');
+ try{
+  const list=(await pages('me/tracks?limit=50',500)).map(x=>x.track).filter(usable);
+  if(my!==listReq)return;
+  $('list').textContent='';
+  if(!list.length){note('お気に入りの曲がありません');return}
+  row('ランダム再生',{icon:'⇄'},()=>startPlay(()=>{
+   const u=list.map(t=>t.uri);
+   for(let i=u.length-1;i>0;i--){const j=pickRandom(i+1);[u[i],u[j]]=[u[j],u[i]]}
+   return {uris:u.slice(0,100)};
+  },false));
+  list.forEach((t,i)=>trackRow(t,()=>startPlay(()=>({uris:[...list.slice(i),...list.slice(0,i)].slice(0,100).map(x=>x.uri)}),false)));
+ }catch(e){if(my===listReq){$('list').textContent='';note('お気に入りを読み込めませんでした（'+e.message+'）')}}
+}
+async function startPlay(getBody,shuffle){
  closeList();gen++;clearTimeout(timer);
- try{if(Date.now()>+store.get('expires'))await refresh();await control('PUT','play',await getBody());say('')}
- catch(e){say(e.message)}
+ try{
+  await control('PUT','shuffle?state='+shuffle);
+  await control('PUT','play',getBody());say('');
+ }catch(e){say(e.message)}
  gen++;clearTimeout(timer);timer=setTimeout(poll,800);
 }
-const playList=uri=>startPlay(()=>({context_uri:uri}));
-/* お気に入りは新しく保存した順に100曲まで流す */
-const playLiked=()=>demo?closeList():startPlay(async()=>{
- const uris=[];
- for(let offset=0;offset<100;offset+=50){
-  const r=await fetch('https://api.spotify.com/v1/me/tracks?limit=50&offset='+offset,{headers:{Authorization:'Bearer '+store.get('access')}});
-  if(!r.ok)throw new Error('お気に入りを読み込めませんでした（'+r.status+'）');
-  const j=await r.json();
-  uris.push(...j.items.map(x=>x.track).filter(t=>t&&!t.is_local&&t.is_playable!==false).map(t=>t.uri));
-  if(!j.next)break;
- }
- if(!uris.length)throw new Error('お気に入りの曲がありません');
- return {uris};
-});
+$('back').onclick=openList;
 $('close').onclick=closeList;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeList()};
 
