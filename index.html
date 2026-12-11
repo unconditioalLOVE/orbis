@@ -174,16 +174,15 @@ body.player::after{background:
 #list .menu-tools{display:flex;flex-direction:column;gap:0;margin:0 4px 8px;border-bottom:1px solid rgba(255,255,255,.09);padding-bottom:6px}
 #list .menu-tools button{min-height:42px;padding:8px 0;font-size:14px;color:rgba(255,255,255,.8);justify-content:space-between;border-radius:0}
 #list .menu-tools small{font-size:12px;white-space:nowrap}
-#list .shelf-intro{font-size:12px;color:rgba(255,255,255,.48);padding:4px 5px 13px}
 #list .shelf-grid{display:flex;flex-direction:column;gap:16px;padding:0 2px 18px}
 #list .shelf-row{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 9px 9px;align-items:end}
 #list .shelf-row::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9px;border-radius:1px;background:linear-gradient(180deg,#47403b 0%,#302a27 24%,#211e1d 70%,#191718 100%);box-shadow:0 5px 8px #0006;pointer-events:none}
 #list .shelf-row button{display:block;position:relative;padding:0;min-height:0;aspect-ratio:1;border-radius:1px;box-shadow:2px 3px 6px #0008;overflow:visible}
 #list .shelf-row button img,#list .shelf-row .noimg{display:block;width:100%;height:100%;aspect-ratio:1;border-radius:1px;object-fit:contain;background:#252529}
-#list .shelf-row .noimg{display:grid;place-items:center;color:#aaa;font-size:12px;text-align:center;padding:4px;overflow:hidden}
-#list .album-cover{width:92px;height:92px;object-fit:contain;border-radius:2px;flex:none}
-#list .album-intro{display:flex;gap:12px;align-items:center;padding:6px 4px 12px}
-#list .album-intro p{font-size:13px}
+#list .shelf-row .noimg{display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle,#a0a0a6 0 2%,#53535a 2% 15%,transparent 16%),repeating-radial-gradient(circle,#18181b 0 2px,#29292e 2px 3px)}
+#list .shelf-row .shelf-liked{background:#e9e9ec;color:#111;font-size:clamp(24px,7vw,38px)}
+#list .shelf-row button:focus-visible{outline:1px solid #bbb;outline-offset:3px}
+#list .shelf-row button img{object-fit:cover}
 #list .text-option{min-height:46px;padding:10px 6px;justify-content:space-between;border-radius:0}
 #list .text-option .mark{font-size:13px;color:rgba(255,255,255,.65)}
 #list .timer-status{font-size:13px;color:rgba(255,255,255,.55);padding:4px 6px 12px}
@@ -591,7 +590,6 @@ async function pages(url,max){
  while(url&&all.length<max){const j=await api(url);all.push(...j.items.filter(Boolean));url=j.next}
  return all;
 }
-const likedRow=()=>row('お気に入りの曲',{icon:'♥'},openLiked);
 function textOption(parent,name,onclick,mark='',cls='text-option'){
  const b=document.createElement('button');b.type='button';b.className=cls;
  const label=document.createElement('span');label.textContent=name;b.append(label);
@@ -600,55 +598,35 @@ function textOption(parent,name,onclick,mark='',cls='text-option'){
 }
 function menuTools(){
  const tools=document.createElement('div');tools.className='menu-tools';$('list').append(tools);
- textOption(tools,'レコード棚',openShelf,'›');
  const b=textOption(tools,'スリープタイマー',openSleep,sleepLabel());
  const m=b.querySelector('small');if(m)m.id='sleep-menu-value';
 }
-function listHome(){menuTools();likedRow()}
-/* ---- レコード棚：Spotifyの保存済みアルバム ---- */
-function demoAlbums(){
+/* ---- レコード棚：プレイリストのジャケット ---- */
+function demoPlaylists(){
  const palettes=[['#504a8b','#9581b9','#242745'],['#18566c','#71a2a0','#172b42'],['#646971','#b8bdc4','#303136'],['#735440','#d3a468','#28242c'],['#365d4c','#aac1a0','#24342e'],['#624459','#c98197','#2e263a']];
  return palettes.map((c,i)=>{
-  const cv=document.createElement('canvas');cv.width=cv.height=240;const g=cv.getContext('2d');const grad=g.createLinearGradient(0,0,240,240);grad.addColorStop(0,c[0]);grad.addColorStop(1,c[2]);g.fillStyle=grad;g.fillRect(0,0,240,240);g.fillStyle=c[1];g.globalAlpha=.65;g.beginPath();g.arc(75+i*12,95,48+i*4,0,7);g.fill();g.globalAlpha=1;g.fillStyle=c[2];g.fillRect(0,160,240,80);return {id:'sample'+i,name:['遠い空','静かな海','白い輪郭','夜の標本','風のスケッチ','夕暮れ'][i],artists:[{name:'ORBIS Demo'}],images:[{url:cv.toDataURL()}],demoIndex:i};
+  const cv=document.createElement('canvas');cv.width=cv.height=240;const g=cv.getContext('2d');const grad=g.createLinearGradient(0,0,240,240);grad.addColorStop(0,c[0]);grad.addColorStop(1,c[2]);g.fillStyle=grad;g.fillRect(0,0,240,240);g.fillStyle=c[1];g.globalAlpha=.65;g.beginPath();g.arc(75+i*12,95,48+i*4,0,7);g.fill();g.globalAlpha=1;g.fillStyle=c[2];g.fillRect(0,160,240,80);return {id:'sample'+i,name:['朝のプレイリスト','夜のプレイリスト','静かな時間','夜の標本','風のスケッチ','夕暮れ'][i],images:[{url:cv.toDataURL()}],demoIndex:i};
  });
 }
-function renderShelf(albums){
- const intro=document.createElement('p');intro.className='shelf-intro';intro.textContent='保存済みのアルバム';$('list').append(intro);
+function renderShelf(playlists){
+ const entries=[{name:'お気に入りの曲',liked:true},...playlists];
  const grid=document.createElement('div');grid.className='shelf-grid';$('list').append(grid);
- for(let i=0;i<albums.length;i+=3){
+ for(let i=0;i<entries.length;i+=3){
   const shelf=document.createElement('div');shelf.className='shelf-row';grid.append(shelf);
-  albums.slice(i,i+3).forEach(a=>{
-   const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',a.name);b.title=a.name;
-   const url=a.images&&a.images.length?a.images[Math.min(1,a.images.length-1)].url:null;
-   const image=document.createElement(url?'img':'span');if(url){image.src=url;image.alt=a.name;image.loading='lazy'}else{image.className='noimg';image.textContent=a.name}
-   b.append(image);b.onclick=()=>openAlbum(a);shelf.append(b);
+  entries.slice(i,i+3).forEach(p=>{
+   const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',p.name||'プレイリスト');
+   const url=p.images&&p.images.length?p.images[0].url:null;
+   const image=document.createElement(url?'img':'span');
+   const fallback=()=>{const cover=document.createElement('span');cover.className='noimg'+(p.liked?' shelf-liked':'');cover.setAttribute('aria-hidden','true');if(p.liked)cover.textContent='♥';return cover};
+   if(url){image.src=url;image.alt='';image.loading='lazy';image.onerror=()=>image.replaceWith(fallback());b.append(image)}else b.append(fallback());
+   b.onclick=()=>{if(p.liked)openLiked();else if(demo)openDemoPlaylist(p);else openTracks(p)};shelf.append(b);
   });
  }
 }
-async function openShelf(){
- const my=view('レコード棚',true,'shelf');
- if(demo){renderShelf(demoAlbums());return}
- note('読み込み中…');
- try{
-  const all=(await pages('me/albums?limit=50',500)).map(x=>x.album).filter(a=>a&&a.id&&a.uri);
-  if(my!==listReq)return;$('list').textContent='';
-  if(!all.length){note('Spotifyで保存したアルバムがここに並びます');return}renderShelf(all);
- }catch(e){if(my===listReq){$('list').textContent='';note('アルバムを読み込めませんでした（'+e.message+'）')}}
-}
-async function openAlbum(a){
- const my=view(a.name,true,'album',openShelf);
- if(demo){textOption($('list'),'最初から再生',()=>{closeList();demoNo=a.demoIndex%2;demoTrack()});return}
- note('読み込み中…');
- try{
-  const tracks=(await pages('albums/'+encodeURIComponent(a.id)+'/tracks?limit=50',500)).filter(usable);
-  if(my!==listReq)return;$('list').textContent='';
-  const intro=document.createElement('div');intro.className='album-intro';
-  const url=a.images&&a.images[0]&&a.images[0].url;
-  if(url){const img=document.createElement('img');img.src=url;img.alt=a.name;img.className='album-cover';intro.append(img)}
-  const p=document.createElement('p');p.textContent=(a.artists||[]).map(x=>x.name).join(', ');intro.append(p);$('list').append(intro);
-  textOption($('list'),'最初から再生',()=>startPlay(()=>({context_uri:a.uri}),false));
-  tracks.forEach(t=>trackRow({...t,album:a},()=>startPlay(()=>({context_uri:a.uri,offset:{uri:t.uri}}),false)));
- }catch(e){if(my===listReq){$('list').textContent='';textOption($('list'),'最初から再生',()=>startPlay(()=>({context_uri:a.uri}),false));note('収録曲を読み込めませんでした（'+e.message+'）')}}
+function openDemoPlaylist(p){
+ view(p.name,true,'tracks');
+ row('ランダム再生',{icon:'⇄'},()=>{closeList();demoNo=Math.floor(Math.random()*2);demoTrack()});
+ [0,1].forEach(i=>row('デモ曲 '+(i+1),{img:p.images[0].url,sub:'ORBIS Demo'},()=>{closeList();demoNo=i;demoTrack()}));
 }
 /* ---- スリープタイマー：再生画面は変えず、メニュー内だけで設定 ---- */
 let sleep=null,sleepBusy=false,sleepEpoch=0;
@@ -682,16 +660,15 @@ async function tickSleep(){
 }
 setInterval(tickSleep,500);
 async function openList(){
- const my=view('プレイリスト',false,'home');listHome();
- if(demo){['朝のプレイリスト','夜のプレイリスト'].forEach((n,i)=>row(n,{},()=>{closeList();if(demoNo!==i){demoNo=i;demoTrack()}}));return}
+ const my=view('プレイリスト',false,'home');menuTools();
+ if(demo){renderShelf(demoPlaylists());return}
  note('読み込み中…');
  try{
   const all=await pages('me/playlists?limit=50',500);
   if(my!==listReq)return;
-  $('list').textContent='';listHome();
+  $('list').textContent='';menuTools();renderShelf(all);
   if(!all.length)note('プレイリストがありません');
-  all.forEach(p=>row(p.name,{img:thumb(p.images)},()=>openTracks(p)));
- }catch(e){if(my===listReq){$('list').textContent='';listHome();note('プレイリストを読み込めませんでした（'+e.message+'）')}}
+ }catch(e){if(my===listReq){$('list').textContent='';menuTools();renderShelf([]);note('プレイリストを読み込めませんでした（'+e.message+'）')}}
 }
 const trackRow=(t,onclick)=>row(t.name,{img:thumb(t.album?t.album.images:t.images),sub:t.artists?t.artists.map(a=>a.name).join(', '):''},onclick);
 const usable=t=>t&&t.uri&&!t.is_local&&t.is_playable!==false;
