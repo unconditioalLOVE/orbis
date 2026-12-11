@@ -188,8 +188,8 @@ body.player .sheet,body.player .sheet *,body.player .panel,body.player .panel *{
 .head .jacket-pair{position:relative;width:clamp(88px,29vw,132px);aspect-ratio:1.36;display:block;isolation:isolate;overflow:visible}
 :root.wide .head .jacket-pair{width:clamp(78px,calc(var(--view-h)*.27),112px)}
 :root.wide .head .playlist-name{font-size:clamp(12px,calc(var(--view-h)*.045),17px)}
-.head .jacket-pair .cover{position:absolute;left:0;top:0;width:73.5%;height:100%;z-index:2;object-fit:cover}
-.head .mini-vinyl{position:absolute;left:0;top:1%;height:98%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#111 0 3%,var(--c3) 3.5% 25%,#131316 26% 31%,transparent 32%),repeating-radial-gradient(circle,#121214 0 1px,#29292d 1.4px,#151518 2.5px);box-shadow:1px 2px 6px #0009,inset 0 0 0 1px #ffffff20;transform:translateX(34%);transition:transform .42s cubic-bezier(.2,.7,.25,1)}
+.head .jacket-pair .cover{position:absolute;left:0;top:0;width:73.5%;height:100%;z-index:2;object-fit:cover;box-shadow:1px 0 #ffffff16,2px 0 #0007}
+.head .mini-vinyl{position:absolute;left:0;top:1%;height:98%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#111 0 3%,var(--c3) 3.5% 25%,#131316 26% 31%,transparent 32%),repeating-radial-gradient(circle,#121214 0 1px,#29292d 1.4px,#151518 2.5px);box-shadow:inset 0 0 0 1px #ffffff20,inset 0 -2px 4px #0007;transform:translateX(34%);transition:transform .42s cubic-bezier(.2,.7,.25,1)}
 .head .mini-vinyl::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 5%,#ffffff14 15%,transparent 25%,transparent 55%,#ffffff10 65%,transparent 75%)}
 .head .jacket-pair.draw-in .mini-vinyl{animation:take-record .48s cubic-bezier(.2,.7,.25,1) both}
 .head .jacket-pair.put-away .mini-vinyl{animation:none;transform:translateX(0)}
@@ -214,7 +214,11 @@ body.player .sheet,body.player .sheet *,body.player .panel,body.player .panel *{
 :root.wide #list>button{min-height:52px;font-size:14px}
 :root.wide #list>button img,:root.wide #list>button .noimg{width:42px;height:42px}
 /* B — independent shelf lighting. Remove this block to disable B. */
-#list .shelf-row::before{content:"";position:absolute;left:3px;right:3px;top:0;height:75%;background:radial-gradient(ellipse at 50% 8%,var(--c1) 0%,transparent 72%);opacity:.15;pointer-events:none;z-index:0}
+#list .shelf-row:not(:first-child)::before{content:"";position:absolute;left:3px;right:3px;top:-16px;height:68%;
+ background:linear-gradient(to bottom,color-mix(in srgb,var(--c1) 55%,white) 0%,color-mix(in srgb,var(--c1) 42%,transparent) 36%,transparent 100%);
+ opacity:.46;pointer-events:none;z-index:0;
+ -webkit-mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent)}
+:root.wide #list .shelf-row:not(:first-child)::before{top:-12px}
 /* End B */
 @media(prefers-reduced-motion:reduce){.head .mini-vinyl,.head .shuffle-control{animation:none!important;transition:none!important}}
 </style>
@@ -300,6 +304,49 @@ body.player .sheet,body.player .sheet *,body.player .panel,body.player .panel *{
 </div>
 <script>
 const $=id=>document.getElementById(id);
+/* Auto update: compare the deployed HTML with the original, unmodified DOM. */
+function appSignature(doc){return doc.head.innerHTML.trim()+'\n'+doc.body.innerHTML.trim()}
+const loadedAppSignature=appSignature(document);
+let updateBusy=0,updateReady=false,updateChecking=false,updatePending=null,updateLastInput=Date.now(),updateNavigating=false;
+let updatePointers=new Set(),updateRetry=null,updateLastCheck=0;
+function updateActivity(){updateLastInput=Date.now()}
+addEventListener('pointerdown',e=>{updatePointers.add(e.pointerId);updateActivity()},true);
+for(const event of ['pointerup','pointercancel'])addEventListener(event,e=>{updatePointers.delete(e.pointerId);updateActivity()},true);
+for(const event of ['keydown','input','wheel'])addEventListener(event,updateActivity,true);
+addEventListener('blur',()=>{updatePointers.clear();updateActivity()});
+function applyUpdate(){
+ clearTimeout(updateRetry);updateRetry=null;
+ if(!updateReady||!updatePending||updateNavigating||document.hidden)return;
+ if(demo||updateBusy||down||updatePointers.size||menuClosing||!$('sheet').hidden||swapping||Date.now()-updateLastInput<3000||document.activeElement?.matches('input,textarea,[contenteditable=true]')){
+  updateRetry=setTimeout(applyUpdate,1000);return;
+ }
+ updateNavigating=true;
+ try{sessionStorage.setItem('orbis.update.restoreFixed',fixed?'1':'0')}catch(e){}
+ location.replace(updatePending);
+}
+async function checkAppUpdate(){
+ if(!updateReady||updateChecking||updateNavigating||document.hidden||!/^https?:$/.test(location.protocol))return;
+ if(updatePending){applyUpdate();return}
+ if(Date.now()-updateLastCheck<5000)return;
+ updateChecking=true;updateLastCheck=Date.now();
+ const u=new URL(location.href);u.hash='';u.searchParams.delete('code');u.searchParams.delete('error');u.searchParams.delete('state');u.searchParams.delete('__orbis_update');
+ const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),12000);
+ try{
+  const r=await fetch(u.href,{cache:'no-cache',credentials:'same-origin',signal:abort.signal});
+  if(!r.ok||new URL(r.url).origin!==location.origin)return;
+  const doc=new DOMParser().parseFromString(await r.text(),'text/html');
+  if(doc.title.trim()!=='ORBIS'||!doc.getElementById('stage')||!doc.getElementById('deck')||!doc.querySelector('script'))return;
+  if(appSignature(doc)!==loadedAppSignature){u.searchParams.set('__orbis_update',Date.now().toString(36));updatePending=u.href;applyUpdate()}
+ }catch(e){/* Offline or unavailable: keep the current app. */}
+ finally{clearTimeout(timeout);updateChecking=false}
+}
+function startAppUpdates(){
+ updateReady=true;
+ // Check only on launch or return to the foreground; no network polling.
+ addEventListener('pageshow',e=>{if(e.persisted)checkAppUpdate()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateActivity();checkAppUpdate()}else{clearTimeout(updateRetry);updateRetry=null}});
+ checkAppUpdate();
+}
 const REDIRECT=location.origin+location.pathname;
 const store={get:k=>{try{return localStorage.getItem('record.'+k)}catch(e){return null}},
  set:(k,v)=>{try{localStorage.setItem('record.'+k,v)}catch(e){}},
@@ -321,12 +368,14 @@ async function login(){
   scope:SCOPE,redirect_uri:REDIRECT,code_challenge_method:'S256',code_challenge:challenge,state:st}));
 }
 async function token(params){
+ updateBusy++;try{
  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
   body:new URLSearchParams({client_id:store.get('cid'),...params})});
  const j=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(j.error_description||j.error||('HTTP '+r.status));e.fatal=j.error==='invalid_grant'||j.error==='invalid_client';throw e}
  store.set('access',j.access_token);store.set('expires',Date.now()+(j.expires_in-60)*1000);
  if(j.refresh_token)store.set('refresh',j.refresh_token);
+ }finally{updateBusy--}
 }
 const refresh=()=>token({grant_type:'refresh_token',refresh_token:store.get('refresh')});
 function logout(text){
@@ -461,12 +510,14 @@ function startDemo(){demo=true;ui();$('exit').hidden=false;demoTrack()}
 
 /* ---- 再生の操作 ---- */
 async function control(method,path,body){
+ updateBusy++;try{
  if(Date.now()>+store.get('expires'))await refresh();
  const r=await fetch('https://api.spotify.com/v1/me/player/'+path,{method,body:body&&JSON.stringify(body),
   headers:{Authorization:'Bearer '+store.get('access'),...(body&&{'Content-Type':'application/json'})}});
  if(r.ok)return;
  if(r.status===401)store.set('expires',0);
  throw new Error(r.status===404?'Spotifyで一度曲を再生してから試してください':r.status===403?'今はその操作ができません':'操作できませんでした（'+r.status+'）');
+ }finally{updateBusy--}
 }
 async function act(kind){
  if(state.id===null)return;
@@ -749,6 +800,7 @@ $('login').onclick=login;$('demo').onclick=startDemo;$('exit').onclick=()=>{$('e
 (async()=>{
  $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
  const q=new URLSearchParams(location.search),code=q.get('code'),err=q.get('error');
+ if(q.has('__orbis_update')&&!code&&!err){const clean=new URL(location.href);clean.searchParams.delete('__orbis_update');history.replaceState(null,'',clean.href)}
  if(code||err){
   history.replaceState(null,'',REDIRECT);
   if(err){$('setup').hidden=false;say('ログインがキャンセルされました');return}
@@ -758,7 +810,8 @@ $('login').onclick=login;$('demo').onclick=startDemo;$('exit').onclick=()=>{$('e
  }
  if(store.get('refresh')&&store.get('scope')!==SCOPE){logout('新しい機能の許可を追加するので、もう一度ログインしてください');return}
  if(store.get('refresh')){ui();idle();wake();poll()}else $('setup').hidden=false;
-})();
+ try{const saved=sessionStorage.getItem('orbis.update.restoreFixed');sessionStorage.removeItem('orbis.update.restoreFixed');if(saved==='1'&&document.body.classList.contains('player'))setFixed(true)}catch(e){}
+})().finally(startAppUpdates);
 </script>
 </body>
 </html>
