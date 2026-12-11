@@ -13,28 +13,53 @@
 <style>
 @property --c1{syntax:"<color>";inherits:true;initial-value:#3a3a40}
 @property --c2{syntax:"<color>";inherits:true;initial-value:#17171a}
-:root{transition:--c1 1.2s,--c2 1.2s}
+@property --c3{syntax:"<color>";inherits:true;initial-value:#303037}
+@property --c4{syntax:"<color>";inherits:true;initial-value:#232328}
+:root{transition:--c1 1.2s,--c2 1.2s,--c3 1.2s,--c4 1.2s}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 input,code{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 img{-webkit-user-drag:none;pointer-events:none}
-body.player{overflow:hidden;overscroll-behavior:none}
+body.player{overflow:hidden;overscroll-behavior:none;isolation:isolate}
 body.player *{touch-action:none}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%}
 html{background:var(--c2)}
 body{min-height:100vh;min-height:100dvh;color:#fff;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
  background:radial-gradient(130% 55% at 40% 32%,var(--c1),var(--c2) 100%) no-repeat}
+/* Soft ambient fields: only the background moves, never the layout. */
+body.player::before,body.player::after{content:"";position:fixed;pointer-events:none;z-index:-1}
+body.player::before{inset:-12%;background:
+ radial-gradient(ellipse at 22% 22%,var(--c1) 0%,transparent 52%),
+ radial-gradient(ellipse at 78% 65%,var(--c3) 0%,transparent 55%),
+ radial-gradient(ellipse at 15% 83%,var(--c4) 0%,transparent 53%),
+ radial-gradient(ellipse at 85% 12%,var(--c2) 0%,transparent 62%);
+ opacity:.88;animation:ambient-drift 34s ease-in-out infinite alternate}
+body.player::after{inset:0;background:radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
+@keyframes ambient-drift{
+ 0%{transform:translate3d(-3%,-2%,0) scale(1.04)}
+ 50%{transform:translate3d(3%,-1%,0) scale(1.09)}
+ 100%{transform:translate3d(1%,4%,0) scale(1.04)}
+}
 main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
  padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);text-align:center}
 .deck{position:relative;width:min(86vw,58vh,520px);aspect-ratio:1}
 .disc{position:absolute;inset:0;border-radius:50%;box-shadow:0 24px 60px rgba(0,0,0,.55);
- background:repeating-radial-gradient(circle,#111113 0 2px,#1c1c1f 2px 3px);animation:spin 5s linear infinite;animation-play-state:paused}
+ background:
+ radial-gradient(circle closest-side,transparent 94%,rgba(0,0,0,.28) 97%,rgba(160,160,165,.13) 98.5%,#101012 100%),
+ repeating-radial-gradient(circle closest-side,transparent 0 12px,rgba(0,0,0,.13) 13px 15px,transparent 16px 23px),
+ repeating-radial-gradient(circle,#111113 0 1px,#1d1d20 1.4px,#151517 2.2px,#111113 3px);
+ animation:spin 5s linear infinite;animation-play-state:paused}
 .playing .disc{animation-play-state:running}
 @keyframes spin{to{transform:rotate(360deg)}}
 .art{position:absolute;inset:22%;border-radius:50%;overflow:hidden;background:var(--c1)}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .hole{position:absolute;inset:48.4%;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .platter,.turn{position:absolute;inset:0}
+/* Stationary light on the vinyl: the label remains untouched. */
+.platter::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from 12deg,transparent 0deg,rgba(255,255,255,.018) 24deg,rgba(255,255,255,.10) 48deg,rgba(255,255,255,.035) 64deg,transparent 88deg,transparent 170deg,rgba(255,255,255,.025) 196deg,rgba(255,255,255,.075) 222deg,rgba(255,255,255,.02) 242deg,transparent 267deg,transparent 360deg);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 56%,#000 57.5%,#000 98%,transparent 100%);
+ mask-image:radial-gradient(circle closest-side,transparent 56%,#000 57.5%,#000 98%,transparent 100%)}
 .loop{position:absolute;inset:-7px;border-radius:50%;border:2px solid transparent;transition:border-color .4s;pointer-events:none}
 .deck[data-repeat=context] .loop{border-color:rgba(255,255,255,.6)}
 .deck[data-repeat=track] .loop{border-color:#d8483f}
@@ -57,11 +82,10 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align
 body.player .sheet,body.player .sheet *{touch-action:pan-y}
 .arm{position:absolute;right:1%;top:-2%;width:26%;height:70%;transform-origin:78% 10%;transform:rotate(-17deg);transition:transform .9s ease;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
 .info{width:min(100%,520px)}
-.bar,.hint{transition:opacity .8s}
-.quiet .bar,.quiet .hint,.quiet #exit{opacity:0}
+.bar{transition:opacity .8s}
+.quiet .bar,.quiet #exit{opacity:0}
 .scrub .bar{opacity:1}
 .quiet #exit{pointer-events:none}
-.hint{font-size:12px;margin-top:14px;color:rgba(255,255,255,.45)}
 h1{margin:0 0 6px;font-size:22px;line-height:1.35;overflow-wrap:anywhere}
 p{margin:0;color:rgba(255,255,255,.72);line-height:1.6;overflow-wrap:anywhere}
 .bar{height:3px;background:rgba(255,255,255,.2);border-radius:2px;margin-top:16px;overflow:hidden}
@@ -85,7 +109,7 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
  body.player h1{font-size:24px}
  body.player #msg{align-self:flex-start}}
 @media (display-mode:standalone){body,main{min-height:100vh}}
-@media (prefers-reduced-motion:reduce){.disc{animation:none}}
+@media (prefers-reduced-motion:reduce){.disc,body.player::before{animation:none}:root{transition:none}}
 </style>
 </head>
 <body>
@@ -151,7 +175,6 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
   <p id="artist"></p>
   <div class="bar"><i id="prog"></i></div>
   <p id="time"></p>
-  <p class="hint">盤：タップで停止・再生、回して早送り<br>余白：左右で曲送り、上で一覧、下でループ</p>
   <button id="exit" hidden>デモを終わる</button>
  </section>
  <div id="msg" role="status"></div>
@@ -279,9 +302,9 @@ function wakeText(){
 setInterval(()=>{if(state.playing)paint()},500);
 
 /* ---- ジャケットから色を拾う ---- */
-function colors(c1,c2){
+function colors(c1,c2,c3,c4){
  const s=document.documentElement.style;
- if(c1){s.setProperty('--c1',c1);s.setProperty('--c2',c2)}else{s.removeProperty('--c1');s.removeProperty('--c2')}
+ [c1,c2,c3,c4].forEach((c,i)=>{const k='--c'+(i+1);if(c)s.setProperty(k,c);else s.removeProperty(k)});
 }
 function pick(img){
  const cv=document.createElement('canvas');cv.width=cv.height=48;
@@ -294,10 +317,13 @@ function pick(img){
   e.r+=r;e.g+=gr;e.b+=b;e.n++;e.w+=.15+(max?(max-min)/max:0)*(max/255);map.set(key,e);
  }
  const list=[...map.values()].sort((a,b)=>b.w-a.w).map(e=>[e.r/e.n,e.g/e.n,e.b/e.n]);
- const first=list[0],second=list.find(c=>Math.hypot(c[0]-first[0],c[1]-first[1],c[2]-first[2])>90)||first;
+ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+ const first=list[0],second=list.find(c=>distance(c,first)>90)||first;
+ const third=list.find(c=>[first,second].every(a=>distance(c,a)>65))||first;
+ const fourth=list.find(c=>[first,second,third].every(a=>distance(c,a)>65))||second;
  /* 白文字が読めるように明るさを抑える */
  const tone=(c,limit)=>{const l=.2126*c[0]+.7152*c[1]+.0722*c[2],k=l>limit?limit/l:1;return 'rgb('+c.map(v=>Math.round(v*k)).join(',')+')'};
- return [tone(first,105),tone(second,60)];
+ return [tone(first,105),tone(second,60),tone(third,88),tone(fourth,72)];
 }
 $('art').onload=()=>{try{colors(...pick($('art')))}catch(e){colors()}};
 
