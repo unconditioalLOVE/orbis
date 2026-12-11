@@ -33,10 +33,22 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align
 .art{position:absolute;inset:22%;border-radius:50%;overflow:hidden;background:var(--c1)}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .hole{position:absolute;inset:48.4%;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
-.platter{position:absolute;inset:0}
-.shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;
- background:conic-gradient(from 20deg,transparent 0 8%,rgba(255,255,255,.13) 13%,transparent 20% 55%,rgba(255,255,255,.09) 63%,transparent 72%)}
-.arm{position:absolute;right:1%;top:-2%;width:26%;height:70%;transform-origin:78% 10%;transform:rotate(-22deg);transition:transform .9s ease;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+.platter,.turn{position:absolute;inset:0}
+.scrub .disc{animation-play-state:paused!important}
+.scrub .info{opacity:1}
+#time{margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums;min-height:1.6em}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.panel{width:min(100%,560px);max-height:75vh;max-height:75dvh;display:flex;flex-direction:column;background:rgba(18,18,21,.96);border-radius:24px 24px 0 0;
+ padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);animation:up .35s cubic-bezier(.2,.8,.25,1)}
+@keyframes up{from{transform:translateY(100%)}}
+.head{display:flex;justify-content:space-between;align-items:center;padding:0 4px 8px;font-weight:600}
+.head button{min-height:36px;font-size:13px}
+#list{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#list button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;padding:6px 4px;min-height:64px}
+#list img,#list .noimg{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#2a2a2f;flex:none}
+#list .liked{display:flex;align-items:center;justify-content:center;font-size:22px;background:#e9e9ec;color:#111}
+body.player .sheet,body.player .sheet *{touch-action:pan-y}
+.arm{position:absolute;right:1%;top:-2%;width:26%;height:70%;transform-origin:78% 10%;transform:rotate(-22deg);transition:transform .9s ease;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
 .info{width:min(100%,520px);transition:opacity .8s}
 .quiet .info{opacity:0}
 .quiet #exit{pointer-events:none}
@@ -73,27 +85,66 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
 
  <div class="deck" id="deck" hidden>
   <div class="platter" id="platter">
-   <div class="disc">
-    <div class="art"><img id="art" alt="" crossorigin="anonymous"></div>
+   <div class="turn" id="turn">
+    <div class="disc">
+     <div class="art"><img id="art" alt="" crossorigin="anonymous"></div>
+    </div>
    </div>
-   <div class="shine"></div>
    <div class="hole"></div>
   </div>
   <svg class="arm" id="arm" viewBox="0 0 100 270" aria-hidden="true">
-   <path d="M78 27 L78 170 L38 238" fill="none" stroke="#c9c9ce" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-   <circle cx="78" cy="27" r="20" fill="#2a2a2e" stroke="#c9c9ce" stroke-width="4"/>
-   <rect x="25" y="228" width="24" height="38" rx="5" fill="#e8e8ec" transform="rotate(30 37 247)"/>
+   <defs>
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="86" y2="0">
+     <stop offset="0" stop-color="#0c0c0e"/><stop offset=".35" stop-color="#55575e"/><stop offset=".6" stop-color="#26272b"/><stop offset="1" stop-color="#08080a"/>
+    </linearGradient>
+    <linearGradient id="weight" x1="0" x2="1">
+     <stop offset="0" stop-color="#0c0c0e"/><stop offset=".35" stop-color="#4a4c52"/><stop offset=".65" stop-color="#222327"/><stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+    <radialGradient id="metal" cx=".35" cy=".3" r=".8">
+     <stop offset="0" stop-color="#505258"/><stop offset=".45" stop-color="#25262a"/><stop offset="1" stop-color="#0c0c0e"/>
+    </radialGradient>
+   </defs>
+   <!-- base -->
+   <circle cx="78" cy="27" r="21" fill="#1b1c1f" stroke="#5c5e65" stroke-width="1"/>
+   <circle cx="78" cy="27" r="17" fill="url(#metal)"/>
+   <!-- rear shaft and counterweight -->
+   <rect x="75.5" y="0" width="5" height="27" fill="url(#chrome)"/>
+   <rect x="66" y="0" width="24" height="15" rx="3" fill="url(#weight)"/>
+   <path d="M66 4H90M66 11H90" stroke="#26272b" stroke-width=".8" opacity=".7"/>
+   <!-- S-shaped pipe -->
+   <path d="M78 27 L78 92 C78 128 88 142 85 166 C82 188 58 206 47 229" fill="none" stroke="#6a6c73" stroke-width="5.6" stroke-linecap="round"/>
+   <path d="M78 27 L78 92 C78 128 88 142 85 166 C82 188 58 206 47 229" fill="none" stroke="#1c1d21" stroke-width="3.8" stroke-linecap="round"/>
+   <path d="M77 29 L77 92 C77 128 87 142 84 166 C81 188 57 206 46 229" fill="none" stroke="#85878f" stroke-width="1" opacity=".5"/>
+   <!-- gimbal -->
+   <circle cx="78" cy="27" r="9" fill="url(#metal)" stroke="#2a2b2f" stroke-width="1"/>
+   <circle cx="78" cy="27" r="3" fill="#232427"/>
+   <!-- headshell, cartridge, stylus -->
+   <g transform="rotate(30 37 247)">
+    <rect x="33.5" y="222" width="7" height="11" rx="1.5" fill="url(#weight)"/>
+    <path d="M30 232 H44 L46 258 Q46 261 43 261 H31 Q28 261 28 258 Z" fill="#17181b" stroke="#63656c" stroke-width="1"/>
+    <path d="M45 241 q10 1 9 11" fill="none" stroke="#1c1d21" stroke-width="2" stroke-linecap="round"/>
+    <rect x="31" y="247" width="12" height="17" rx="2" fill="#a8362f"/>
+    <circle cx="34" cy="238" r="1.6" fill="#4a4c52"/><circle cx="40" cy="238" r="1.6" fill="#4a4c52"/>
+    <path d="M37 264 v5" stroke="#a9abb2" stroke-width="1.6"/>
+   </g>
   </svg>
  </div>
  <section class="info" id="info" hidden>
   <h1 id="title"></h1>
   <p id="artist"></p>
   <div class="bar"><i id="prog"></i></div>
-  <p class="hint">レコードをタップで停止・再生　左右スワイプで曲送り</p>
+  <p id="time"></p>
+  <p class="hint">盤をタップで停止・再生、回して早送り<br>盤の外を左右で曲送り、上でプレイリスト</p>
   <button id="exit" hidden>デモを終わる</button>
  </section>
  <div id="msg" role="status"></div>
 </main>
+<div class="sheet" id="sheet" hidden>
+ <div class="panel">
+  <div class="head"><span>プレイリスト</span><button id="close">閉じる</button></div>
+  <div id="list"></div>
+ </div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const REDIRECT=location.origin+location.pathname;
@@ -101,7 +152,7 @@ const store={get:k=>{try{return localStorage.getItem('record.'+k)}catch(e){retur
  set:(k,v)=>{try{localStorage.setItem('record.'+k,v)}catch(e){}},
  del:k=>{try{localStorage.removeItem('record.'+k)}catch(e){}}};
 const say=t=>$('msg').textContent=t||'';
-const SCOPE='user-read-currently-playing user-modify-playback-state';
+const SCOPE='user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read';
 let timer=null,state={id:null,playing:false,pos:0,dur:0,at:0},demo=false,gen=0,dir=1,swap=0,swapping=false,quietTimer=null;
 
 /* ---- ログイン (Authorization Code + PKCE) ---- */
@@ -126,7 +177,7 @@ async function token(params){
 }
 const refresh=()=>token({grant_type:'refresh_token',refresh_token:store.get('refresh')});
 function logout(text){
- clearTimeout(timer);gen++;swap++;swapping=false;['access','refresh','expires','verifier','state','scope'].forEach(store.del);
+ clearTimeout(timer);gen++;swap++;swapping=false;closeList();['access','refresh','expires','verifier','state','scope'].forEach(store.del);
  demo=false;state={id:null,playing:false,pos:0,dur:0,at:0};
  $('deck').hidden=$('info').hidden=true;$('setup').hidden=false;document.body.classList.remove('playing','player','quiet');colors();say(text);
 }
@@ -244,9 +295,10 @@ function demoTrack(){
 function startDemo(){demo=true;ui();$('exit').hidden=false;demoTrack()}
 
 /* ---- 再生の操作 ---- */
-async function control(method,path){
+async function control(method,path,body){
  if(Date.now()>+store.get('expires'))await refresh();
- const r=await fetch('https://api.spotify.com/v1/me/player/'+path,{method,headers:{Authorization:'Bearer '+store.get('access')}});
+ const r=await fetch('https://api.spotify.com/v1/me/player/'+path,{method,body:body&&JSON.stringify(body),
+  headers:{Authorization:'Bearer '+store.get('access'),...(body&&{'Content-Type':'application/json'})}});
  if(r.ok)return;
  if(r.status===401)store.set('expires',0);
  throw new Error(r.status===404?'Spotifyで一度曲を再生してから試してください':r.status===403?'今はその操作ができません':'操作できませんでした（'+r.status+'）');
@@ -266,17 +318,110 @@ async function act(kind){
  }catch(e){say(e.message);dir=1}
  gen++;clearTimeout(timer);timer=setTimeout(poll,800);
 }
-let down=null;
+const SEC_PER_TURN=15;   /* 盤を1周回すと何秒進むか */
+let down=null,turned=0;
+const mmss=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function onDisc(x,y){
+ const r=$('deck').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ return Math.hypot(x-cx,y-cy)<=r.width/2?{cx,cy}:null;
+}
 addEventListener('pointerdown',e=>{
- down=document.body.classList.contains('player')&&e.isPrimary&&!e.target.closest('button')?{x:e.clientX,y:e.clientY,t:Date.now(),deck:!!e.target.closest('#deck'),quiet:document.body.classList.contains('quiet')}:null;
+ if(down||!document.body.classList.contains('player')||!e.isPrimary||e.target.closest('button,.sheet')){return}
+ const c=onDisc(e.clientX,e.clientY);
+ down={x:e.clientX,y:e.clientY,t:Date.now(),c,scrub:false,angle:c?Math.atan2(e.clientY-c.cy,e.clientX-c.cx):0,total:0,pos:0};
 });
-addEventListener('pointercancel',()=>down=null);
+addEventListener('pointermove',e=>{
+ if(!down||!down.c||!e.isPrimary)return;
+ const a=Math.atan2(e.clientY-down.c.cy,e.clientX-down.c.cx);
+ if(!down.scrub){
+  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)<12||state.id===null)return;
+  down.scrub=true;down.angle=a;gen++;clearTimeout(timer);
+  down.pos=Math.min(state.dur,state.pos+(state.playing?Date.now()-state.at:0));down.track=state.id;
+  document.body.classList.add('scrub');wakeText();return;
+ }
+ let d=a-down.angle;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;
+ down.angle=a;
+ const deg=d*180/Math.PI;turned+=deg;$('turn').style.transform='rotate('+turned+'deg)';
+ /* 曲の頭と終わりより先には進まない */
+ down.total=Math.max(-down.pos,Math.min(state.dur-1000-down.pos,down.total+deg/360*SEC_PER_TURN*1000));
+ const now=down.pos+down.total;
+ $('prog').style.width=now/state.dur*100+'%';
+ $('time').textContent=mmss(now)+'（'+(down.total<0?'−':'+')+Math.round(Math.abs(down.total)/1000)+'秒）';
+});
+async function seek(ms){
+ state.pos=ms;state.at=Date.now();paint();wakeText();
+ if(demo)return;
+ gen++;clearTimeout(timer);
+ try{if(Date.now()>+store.get('expires'))await refresh();await control('PUT','seek?position_ms='+Math.round(ms));say('')}
+ catch(e){say(e.message)}
+ gen++;clearTimeout(timer);timer=setTimeout(poll,800);
+}
+function endScrub(s,apply){
+ document.body.classList.remove('scrub');$('time').textContent='';
+ if(apply&&state.id===s.track)seek(Math.max(0,s.pos+s.total));else{paint();poll()}
+}
+addEventListener('pointercancel',e=>{if(!e.isPrimary||!down)return;const s=down;down=null;if(s.scrub)endScrub(s,false)});
 addEventListener('pointerup',e=>{
- if(!down)return;
+ if(!down||!e.isPrimary)return;
  const dx=e.clientX-down.x,dy=e.clientY-down.y,s=down;down=null;
- if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)act(dx<0?'next':'prev');
- else if(Math.hypot(dx,dy)<12&&Date.now()-s.t<500){if(s.deck)act('toggle');else wakeText()}
+ if(s.scrub){endScrub(s,true);return}
+ if(!s.c&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)act(dx<0?'next':'prev');
+ else if(!s.c&&dy<-60&&-dy>Math.abs(dx)*1.3)openList();
+ else if(Math.hypot(dx,dy)<12&&Date.now()-s.t<500){if(s.c)act('toggle');else wakeText()}
 });
+
+/* ---- プレイリスト ---- */
+let listReq=0;
+function closeList(){listReq++;$('sheet').hidden=true}
+function note(text){const p=document.createElement('p');p.textContent=text;p.style.padding='8px 4px';$('list').appendChild(p)}
+function row(name,url,onclick){
+ const b=document.createElement('button'),i=document.createElement(url?'img':'span'),n=document.createElement('span');
+ if(url){i.src=url;i.alt='';i.loading='lazy'}else i.className='noimg';
+ if(url==='')i.className='noimg liked',i.textContent='♥';
+ n.textContent=name;b.append(i,n);b.onclick=onclick;$('list').appendChild(b);
+}
+async function openList(){
+ const my=++listReq;$('sheet').hidden=false;$('list').textContent='';say('');
+ row('お気に入りの曲','',playLiked);
+ if(demo){['朝のプレイリスト','夜のプレイリスト'].forEach((n,i)=>row(n,null,()=>{closeList();if(demoNo!==i){demoNo=i;demoTrack()}}));return}
+ note('読み込み中…');
+ try{
+  if(Date.now()>+store.get('expires'))await refresh();
+  let url='https://api.spotify.com/v1/me/playlists?limit=50',all=[];
+  while(url&&all.length<500){
+   const r=await fetch(url,{headers:{Authorization:'Bearer '+store.get('access')}});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const j=await r.json();all.push(...j.items.filter(Boolean));url=j.next;
+  }
+  if(my!==listReq)return;
+  $('list').textContent='';row('お気に入りの曲','',playLiked);
+  if(!all.length)note('プレイリストがありません');
+  all.forEach(p=>row(p.name,p.images&&p.images.length?p.images[p.images.length-1].url:null,()=>playList(p.uri)));
+ }catch(e){if(my===listReq){$('list').textContent='';row('お気に入りの曲','',playLiked);note('プレイリストを読み込めませんでした（'+e.message+'）')}}
+}
+async function startPlay(getBody){
+ closeList();gen++;clearTimeout(timer);
+ try{if(Date.now()>+store.get('expires'))await refresh();await control('PUT','play',await getBody());say('')}
+ catch(e){say(e.message)}
+ gen++;clearTimeout(timer);timer=setTimeout(poll,800);
+}
+const playList=uri=>startPlay(()=>({context_uri:uri}));
+/* お気に入りは新しく保存した順に100曲まで流す */
+const playLiked=()=>demo?closeList():startPlay(async()=>{
+ const uris=[];
+ for(let offset=0;offset<100;offset+=50){
+  const r=await fetch('https://api.spotify.com/v1/me/tracks?limit=50&offset='+offset,{headers:{Authorization:'Bearer '+store.get('access')}});
+  if(!r.ok)throw new Error('お気に入りを読み込めませんでした（'+r.status+'）');
+  const j=await r.json();
+  uris.push(...j.items.map(x=>x.track).filter(t=>t&&!t.is_local&&t.is_playable!==false).map(t=>t.uri));
+  if(!j.next)break;
+ }
+ if(!uris.length)throw new Error('お気に入りの曲がありません');
+ return {uris};
+});
+$('close').onclick=closeList;
+$('sheet').onclick=e=>{if(e.target===$('sheet'))closeList()};
+
 /* 拡大・長押しメニューを止める */
 ['gesturestart','dblclick','contextmenu'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest('input,code'))e.preventDefault()},{passive:false}));
 
@@ -295,7 +440,7 @@ $('login').onclick=login;$('demo').onclick=startDemo;$('exit').onclick=()=>{$('e
   try{await token({grant_type:'authorization_code',code,redirect_uri:REDIRECT,code_verifier:store.get('verifier')});store.set('scope',SCOPE)}
   catch(e){$('setup').hidden=false;say('ログインに失敗しました：'+e.message);return}
  }
- if(store.get('refresh')&&store.get('scope')!==SCOPE){logout('停止・曲送りの許可を追加するので、もう一度ログインしてください');return}
+ if(store.get('refresh')&&store.get('scope')!==SCOPE){logout('新しい機能の許可を追加するので、もう一度ログインしてください');return}
  if(store.get('refresh')){ui();idle();wake();poll()}else $('setup').hidden=false;
 })();
 </script>
