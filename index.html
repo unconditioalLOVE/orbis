@@ -15,7 +15,8 @@
 @property --c2{syntax:"<color>";inherits:true;initial-value:#17171a}
 @property --c3{syntax:"<color>";inherits:true;initial-value:#303037}
 @property --c4{syntax:"<color>";inherits:true;initial-value:#232328}
-:root{transition:--c1 1.2s,--c2 1.2s,--c3 1.2s,--c4 1.2s}
+@property --edge{syntax:"<color>";inherits:true;initial-value:#323239}
+:root{--edge:#323239;--menu-surface:#121215;transition:--c1 1.2s,--c2 1.2s,--c3 1.2s,--c4 1.2s,--edge 1.2s}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 input,code{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 img{-webkit-user-drag:none;pointer-events:none}
@@ -112,22 +113,19 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
  body.player #msg{align-self:flex-start}}
 @media (display-mode:standalone){body,main{min-height:100vh}}
 @media (prefers-reduced-motion:reduce){.disc,body.player::before{animation:none}:root{transition:none}}
-/* Match the iOS reserved bottom area to the visible background.
-   Keep all viewport and content geometry unchanged. */
-html.orbis-player.standalone{
- --edge:var(--c1);
- --edge:color-mix(in srgb, color-mix(in srgb,var(--c1) 50%,var(--c3)) 58%,color-mix(in srgb,var(--c2) 65%,var(--c4)));
- background-color:var(--edge);
-}
-html.orbis-player.standalone body.player{background-color:var(--edge)}
-html.orbis-player.standalone body.player::after{background:
- linear-gradient(to bottom,transparent 85%,var(--edge) 99%),
+/* The lower area fades into a genuinely solid color. Keep the root and body
+   backgrounds solid too, so iOS can use exactly that color outside the viewport. */
+html.orbis-player,html.orbis-player body.player{background:var(--edge)}
+/* Put the original base gradient on a separate paint layer, not on body. */
+body.player main::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
+ background:radial-gradient(130% 55% at 40% 32%,var(--c1),var(--c2) 100%)}
+body.player::after{background:
+ linear-gradient(to bottom,transparent 66%,var(--edge) 88%,var(--edge) 100%),
  radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
-/* Full-width mobile sheet: match the system strip to the solid panel bottom. */
+/* The panel and both document surfaces use the same opaque near-black. */
 @media (max-width:560px){
- html.orbis-player.standalone.menu-open,
- html.orbis-player.standalone.menu-open body.player{background-color:#121215}
- html.orbis-player.standalone .panel{background:linear-gradient(to bottom,rgba(18,18,21,.96) 0%,#121215 88%)}
+ html.orbis-player.menu-open,html.orbis-player.menu-open body.player{background:var(--menu-surface)}
+ html.orbis-player .panel{background:linear-gradient(to bottom,rgba(18,18,21,.96) 0%,var(--menu-surface) 76%)}
 }
 @media (prefers-reduced-motion:reduce){.hole{transition:none}}
 </style>
@@ -325,6 +323,14 @@ setInterval(()=>{if(state.playing)paint()},500);
 function colors(c1,c2,c3,c4){
  const s=document.documentElement.style;
  [c1,c2,c3,c4].forEach((c,i)=>{const k='--c'+(i+1);if(c)s.setProperty(k,c);else s.removeProperty(k)});
+ /* A concrete RGB value shared by the bottom fade and the document surface.
+    Favor the ambient colors over the darkest extracted color. */
+ const rgb=c=>c&&c.match(/\d+(?:\.\d+)?/g)?.map(Number);
+ const a=rgb(c1),b=rgb(c3)||a,d=rgb(c4)||a;
+ if(a&&a.length===3&&b&&b.length===3&&d&&d.length===3){
+  const edge=a.map((v,i)=>Math.round(v*.45+b[i]*.35+d[i]*.20));
+  s.setProperty('--edge','rgb('+edge.join(',')+')');
+ }else s.removeProperty('--edge');
 }
 function pick(img){
  const cv=document.createElement('canvas');cv.width=cv.height=48;
