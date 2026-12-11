@@ -55,17 +55,19 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align
 .art{position:absolute;inset:22%;border-radius:50%;overflow:hidden;background:var(--c1)}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .hole{position:absolute;inset:48.4%;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
-.hole{transition:box-shadow .35s ease}
-body.player.fixed .hole{box-shadow:0 0 0 2px rgba(255,255,255,.62)}
 .platter,.turn{position:absolute;inset:0}
 /* Stationary light on the vinyl: the label remains untouched. */
 .platter::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
  background:conic-gradient(from 12deg,transparent 0deg,rgba(255,255,255,.018) 24deg,rgba(255,255,255,.10) 48deg,rgba(255,255,255,.035) 64deg,transparent 88deg,transparent 170deg,rgba(255,255,255,.025) 196deg,rgba(255,255,255,.075) 222deg,rgba(255,255,255,.02) 242deg,transparent 267deg,transparent 360deg);
  -webkit-mask-image:radial-gradient(circle closest-side,transparent 56%,#000 57.5%,#000 98%,transparent 100%);
  mask-image:radial-gradient(circle closest-side,transparent 56%,#000 57.5%,#000 98%,transparent 100%)}
-.loop{position:absolute;inset:-7px;border-radius:50%;border:2px solid transparent;transition:border-color .4s;pointer-events:none}
-.deck[data-repeat=context] .loop{border-color:rgba(255,255,255,.6)}
-.deck[data-repeat=track] .loop{border-color:#d8483f}
+#arm-ring{transition:stroke .4s ease}
+.deck[data-repeat=context] #arm-ring{stroke:#aaaab0}
+.deck[data-repeat=track] #arm-ring{stroke:#a4514b}
+#arm-dot{opacity:0;transition:opacity .3s ease}
+body.player.fixed #arm-dot{opacity:1}
+.arm .arm-hit{pointer-events:all}
+.arm path.arm-hit{pointer-events:stroke}
 .scrub .disc{animation-play-state:paused!important}
 #time{margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums;min-height:1.6em}
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
@@ -117,7 +119,7 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
    backgrounds solid too, so iOS can use exactly that color outside the viewport. */
 html.orbis-player,html.orbis-player body.player{background:var(--edge)}
 /* Put the original base gradient on a separate paint layer, not on body. */
-body.player main::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
+body.player #ambient-base{display:block;position:fixed;inset:0;pointer-events:none;z-index:-2;
  background:radial-gradient(130% 55% at 40% 32%,var(--c1),var(--c2) 100%)}
 body.player::after{background:
  linear-gradient(to bottom,transparent 66%,var(--edge) 88%,var(--edge) 100%),
@@ -127,10 +129,52 @@ body.player::after{background:
  html.orbis-player.menu-open,html.orbis-player.menu-open body.player{background:var(--menu-surface)}
  html.orbis-player .panel{background:linear-gradient(to bottom,rgba(18,18,21,.96) 0%,var(--menu-surface) 76%)}
 }
-@media (prefers-reduced-motion:reduce){.hole{transition:none}}
+/* A logical player surface can rotate even while iOS rotation lock is on. */
+#ambient-base{display:none}
+#stage{display:contents}
+:root{--screen-w:100vw;--screen-h:100vh;--view-w:var(--screen-w);--view-h:var(--screen-h)}
+@supports (height:100dvh){:root{--screen-w:100dvw;--screen-h:100dvh}}
+:root.turned-cw,:root.turned-ccw{--view-w:var(--screen-h);--view-h:var(--screen-w)}
+:root:is(.wide,.turned-ccw) body.player #stage{display:block;position:fixed;left:50%;top:50%;width:var(--view-w);height:var(--view-h);transform:translate(-50%,-50%);overflow:hidden;isolation:isolate}
+:root.turned-cw body.player #stage{transform:translate(-50%,-50%) rotate(90deg)}
+:root.turned-ccw body.player #stage{transform:translate(-50%,-50%) rotate(-90deg)}
+:root.wide body.player main{position:relative;width:100%;height:100%;min-height:0;padding:0;display:block;overflow:hidden}
+:root.wide body.player .deck{position:absolute;left:22%;top:50%;width:min(calc(var(--view-h)*1.34),calc(var(--view-w)*.67));margin:0;transform:translate(-50%,-50%)}
+:root.wide body.player .arm{top:14%}
+:root.wide body.player .info{position:absolute;left:60%;right:max(5%,env(safe-area-inset-right));top:50%;width:auto;margin:0;transform:translateY(-50%);text-align:left;max-height:90%;overflow:hidden}
+:root.turned-cw body.player .info{right:max(5%,env(safe-area-inset-bottom))}
+:root.wide body.player h1{font-size:clamp(18px,calc(var(--view-h)*.065),30px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+:root.wide body.player #artist{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+:root.wide body.player #msg{position:absolute;left:60%;right:5%;bottom:8%;font-size:12px;text-align:left}
+:root.wide .sheet{align-items:stretch;justify-content:flex-end}
+:root.wide .panel{width:44%;max-width:560px;min-width:0;height:100%;max-height:none;border-radius:24px 0 0 24px;background:var(--menu-surface);padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) 14px;animation:side-in .35s cubic-bezier(.2,.8,.25,1);overflow:hidden}
+:root.turned-cw .panel{padding:max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)) 14px}
+:root.wide #list{min-height:0;flex:1;touch-action:pan-y}
+/* A rotated surface maps logical vertical scrolling to physical horizontal. */
+:root.turned-cw body.player .sheet,:root.turned-cw body.player .sheet *,:root.turned-ccw body.player .sheet,:root.turned-ccw body.player .sheet *{touch-action:pan-y}
+@keyframes side-in{from{transform:translateX(100%)}}
+:root.wide.menu-open,:root.wide.menu-open body.player{background:var(--menu-surface)}
+/* The home-indicator edge is logical right when physically portrait/rotated.
+   Keep the physical bottom solid too if the OS itself rotates to landscape. */
+:root.wide:not(.turned-cw) body.player::after{background:linear-gradient(to right,transparent 66%,var(--edge) 88%,var(--edge) 100%),linear-gradient(to bottom,transparent 82%,var(--edge) 100%),radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
+:root.turned-ccw body.player::after{background:linear-gradient(to right,transparent 66%,var(--edge) 88%,var(--edge) 100%),linear-gradient(to bottom,transparent 82%,var(--edge) 100%),radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
+:root.wide.menu-open body.player::after{background:linear-gradient(to right,transparent 65%,var(--menu-surface) 94%,var(--menu-surface) 100%)}
+:root.wide.turned-cw.menu-open body.player::after{background:linear-gradient(to bottom,transparent 65%,var(--menu-surface) 94%,var(--menu-surface) 100%)}
+:root.wide:not(.turned-cw).menu-open body.player::after{background:linear-gradient(to right,transparent 65%,var(--menu-surface) 94%,var(--menu-surface) 100%),linear-gradient(to bottom,transparent 90%,var(--menu-surface) 100%)}
+/* Preserve the portrait arrangement if the physical device is already sideways. */
+:root.turned-ccw body.player main{min-height:0;height:100%;width:100%;flex-direction:column;flex-wrap:nowrap;justify-content:flex-end;gap:0;overflow:hidden;padding:calc(env(safe-area-inset-left) + 20px) 20px calc(env(safe-area-inset-right) + 20px)}
+:root.turned-ccw body.player .deck{flex:none;align-self:flex-end;width:min(calc(var(--view-w)*1.2),calc(var(--view-h)*.8));margin:auto -10px auto 0}
+:root.turned-ccw body.player .info{width:min(100%,520px);align-self:flex-start;text-align:left;margin-bottom:8px}
+:root.turned-ccw body.player h1{font-size:24px}
+:root.turned-ccw body.player #msg{align-self:flex-start}
+:root.turned-ccw .panel{max-height:calc(var(--view-h)*.75);padding-bottom:calc(env(safe-area-inset-right) + 12px)}
+:root.turned-ccw.menu-open,:root.turned-ccw.menu-open body.player{background:var(--menu-surface)}
+@media (prefers-reduced-motion:reduce){#arm-ring,#arm-dot{transition:none}.panel{animation:none!important}}
 </style>
 </head>
 <body>
+<div id="ambient-base" aria-hidden="true"></div>
+<div id="stage">
 <main>
  <section id="setup" hidden>
   <h1 style="letter-spacing:.3em">ORBIS</h1>
@@ -149,7 +193,6 @@ body.player::after{background:
     </div>
    </div>
    <div class="hole"></div>
-   <div class="loop"></div>
   </div>
   <svg class="arm" id="arm" viewBox="0 0 100 270" aria-hidden="true">
    <defs>
@@ -164,7 +207,7 @@ body.player::after{background:
     </radialGradient>
    </defs>
    <!-- base -->
-   <circle cx="78" cy="27" r="21" fill="#1b1c1f" stroke="#5c5e65" stroke-width="1"/>
+   <circle id="arm-ring" cx="78" cy="27" r="21" fill="#1b1c1f" stroke="#5c5e65" stroke-width="1"/>
    <circle cx="78" cy="27" r="17" fill="url(#metal)"/>
    <!-- rear shaft and counterweight -->
    <rect x="75.5" y="0" width="5" height="27" fill="url(#chrome)"/>
@@ -177,6 +220,7 @@ body.player::after{background:
    <!-- gimbal -->
    <circle cx="78" cy="27" r="9" fill="url(#metal)" stroke="#2a2b2f" stroke-width="1"/>
    <circle cx="78" cy="27" r="3" fill="#232427"/>
+   <circle id="arm-dot" cx="78" cy="27" r="2.1" fill="#fff"/>
    <!-- headshell, cartridge, stylus -->
    <g transform="rotate(30 37 247)">
     <rect x="33.5" y="222" width="7" height="11" rx="1.5" fill="url(#weight)"/>
@@ -186,6 +230,9 @@ body.player::after{background:
     <circle cx="34" cy="238" r="1.6" fill="#4a4c52"/><circle cx="40" cy="238" r="1.6" fill="#4a4c52"/>
     <path d="M37 264 v5" stroke="#a9abb2" stroke-width="1.6"/>
    </g>
+   <!-- Only the real arm and a small surrounding touch area are interactive. -->
+   <circle class="arm-hit" cx="78" cy="27" r="24" fill="transparent"/>
+   <path class="arm-hit" d="M78 5 L78 92 C78 128 88 142 85 166 C82 188 58 206 47 229 L37 264" fill="none" stroke="transparent" stroke-width="19" stroke-linecap="round"/>
   </svg>
  </div>
  <section class="info" id="info" hidden>
@@ -202,6 +249,7 @@ body.player::after{background:
   <div class="head"><button id="back" hidden>戻る</button><span id="head"></span><button id="close">閉じる</button></div>
   <div id="list"></div>
  </div>
+</div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -237,7 +285,7 @@ const refresh=()=>token({grant_type:'refresh_token',refresh_token:store.get('ref
 function logout(text){
  clearTimeout(timer);gen++;swap++;swapping=false;closeList();['access','refresh','expires','verifier','state','scope'].forEach(store.del);
  demo=false;state={id:null,playing:false,pos:0,dur:0,at:0};
- $('deck').hidden=$('info').hidden=true;$('setup').hidden=false;document.body.classList.remove('playing','player','quiet');setFixed(false);cancelGesture();document.documentElement.classList.remove('orbis-player','menu-open');colors();say(text);
+ $('deck').hidden=$('info').hidden=true;$('setup').hidden=false;document.body.classList.remove('playing','player','quiet');setFixed(false);cancelGesture();document.documentElement.classList.remove('orbis-player','menu-open','wide','turned-cw','turned-ccw');clearArmTap();colors();say(text);
 }
 
 /* ---- 再生中の曲 ---- */
@@ -390,31 +438,61 @@ async function act(kind){
 }
 const SEC_PER_TURN=15;   /* 盤を1周回すと何秒進むか */
 let down=null,turned=0,fixed=false;
-const HOLD_MS=1500;
+const HOLD_MS=1500,DOUBLE_MS=300;
+let wide=store.get('wide')==='1',rotation=0,armTapAt=null,armTapTimer=null;
+const landscapeMedia=matchMedia('(orientation:landscape)');
+function clearArmTap(){clearTimeout(armTapTimer);armTapTimer=null;armTapAt=null}
+function syncOrientation(){
+ if(!document.body.classList.contains('player'))return;
+ const next=wide?(landscapeMedia.matches?0:90):(landscapeMedia.matches?-90:0);
+ if(next!==rotation){cancelGesture();clearArmTap()}
+ rotation=next;
+ const root=document.documentElement.classList;
+ root.toggle('wide',wide);root.toggle('turned-cw',rotation===90);root.toggle('turned-ccw',rotation===-90);
+}
+function toggleWide(){wide=!wide;store.set('wide',wide?'1':'0');clearArmTap();syncOrientation()}
+function armTap(){
+ const now=Date.now();
+ if(armTapAt!==null&&now-armTapAt<=DOUBLE_MS){clearArmTap();toggleWide();return}
+ clearArmTap();armTapAt=now;armTapTimer=setTimeout(clearArmTap,DOUBLE_MS);
+}
+function logicalPoint(x,y){
+ if(!rotation)return {x,y};
+ const r=$('stage').getBoundingClientRect();
+ return rotation===90?{x:y-r.top,y:r.right-x}:{x:r.bottom-y,y:x-r.left};
+}
+function logicalWidth(){return wide?$('stage').clientWidth:innerWidth}
+addEventListener('resize',syncOrientation);
+if(landscapeMedia.addEventListener)landscapeMedia.addEventListener('change',syncOrientation);
+else if(landscapeMedia.addListener)landscapeMedia.addListener(syncOrientation);
 function setFixed(value){fixed=value;document.body.classList.toggle('fixed',value)}
 function clearHold(s){if(s){clearTimeout(s.hold);s.hold=null}}
 function cancelGesture(){const s=down;down=null;clearHold(s);if(s&&s.scrub)endScrub(s,false)}
 const mmss=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 function onDisc(x,y){
- const r=$('deck').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ const r=$('deck').getBoundingClientRect(),p=logicalPoint(r.left+r.width/2,r.top+r.height/2),cx=p.x,cy=p.y;
  return Math.hypot(x-cx,y-cy)<=r.width/2?{cx,cy}:null;
 }
 addEventListener('pointerdown',e=>{
  if(down||!document.body.classList.contains('player')||!e.isPrimary||e.target.closest('button,.sheet')){return}
- const c=onDisc(e.clientX,e.clientY);
- down={x:e.clientX,y:e.clientY,t:Date.now(),c,scrub:false,angle:c?Math.atan2(e.clientY-c.cy,e.clientX-c.cx):0,total:0,pos:0,pointer:e.pointerId,held:false,hold:null};
+ const {x,y}=logicalPoint(e.clientX,e.clientY),arm=!!e.target.closest('#arm');
+ if(!arm)clearArmTap();
+ const edge=wide&&x>=logicalWidth()-Math.min(64,logicalWidth()*.09);
+ const c=arm||edge?null:onDisc(x,y);
+ down={x,y,t:Date.now(),c,arm,edge,moved:false,scrub:false,angle:c?Math.atan2(y-c.cy,x-c.cx):0,total:0,pos:0,pointer:e.pointerId,held:false,hold:null};
  if(c){const s=down;s.hold=setTimeout(()=>{
   if(down!==s||s.scrub||document.hidden||!document.body.classList.contains('player'))return;
   s.held=true;setFixed(!fixed);
  },HOLD_MS)}
 });
 addEventListener('pointermove',e=>{
- if(!down||!down.c||!e.isPrimary||e.pointerId!==down.pointer)return;
- if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>=12)clearHold(down);
- if(down.held||fixed)return;
- const a=Math.atan2(e.clientY-down.c.cy,e.clientX-down.c.cx);
+ if(!down||!e.isPrimary||e.pointerId!==down.pointer)return;
+ const {x,y}=logicalPoint(e.clientX,e.clientY),distance=Math.hypot(x-down.x,y-down.y);
+ if(distance>=12){down.moved=true;clearHold(down);if(down.arm)clearArmTap()}
+ if(!down.c||down.held||fixed)return;
+ const a=Math.atan2(y-down.c.cy,x-down.c.cx);
  if(!down.scrub){
-  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)<12||state.id===null)return;
+  if(distance<12||state.id===null)return;
   down.scrub=true;down.angle=a;gen++;clearTimeout(timer);
   down.pos=Math.min(state.dur,state.pos+(state.playing?Date.now()-state.at:0));down.track=state.id;
   document.body.classList.add('scrub');wakeText();return;
@@ -440,26 +518,25 @@ function endScrub(s,apply){
  document.body.classList.remove('scrub');$('time').textContent='';
  if(apply&&state.id===s.track)seek(Math.max(0,s.pos+s.total));else{paint();poll()}
 }
-addEventListener('pointercancel',e=>{if(!e.isPrimary||!down||e.pointerId!==down.pointer)return;cancelGesture()});
-addEventListener('blur',()=>{if(down&&!down.scrub)cancelGesture()});
+addEventListener('pointercancel',e=>{if(!e.isPrimary||!down||e.pointerId!==down.pointer)return;clearArmTap();cancelGesture()});
+addEventListener('blur',()=>{clearArmTap();if(down&&!down.scrub)cancelGesture()});
 addEventListener('pointerup',e=>{
  if(!down||!e.isPrimary||e.pointerId!==down.pointer)return;
- const dx=e.clientX-down.x,dy=e.clientY-down.y,s=down;down=null;clearHold(s);
+ const {x,y}=logicalPoint(e.clientX,e.clientY),dx=x-down.x,dy=y-down.y,s=down;down=null;clearHold(s);
+ if(s.arm){if(!s.moved&&Math.hypot(dx,dy)<12&&Date.now()-s.t<DOUBLE_MS)armTap();else clearArmTap();return}
  if(s.held||(fixed&&s.c))return;
  if(s.scrub){endScrub(s,true);return}
+ if(wide&&s.edge&&dx<-50&&-dx>Math.abs(dy)*1.3){openList();return}
  if(!s.c&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){if(!fixed)act(dx<0?'next':'prev')}
- else if(!s.c&&dy<-60&&-dy>Math.abs(dx)*1.3)openList();
+ else if(!wide&&!s.c&&dy<-60&&-dy>Math.abs(dx)*1.3)openList();
  else if(!s.c&&dy>60&&dy>Math.abs(dx)*1.3)cycleRepeat();
  else if(Math.hypot(dx,dy)<12&&Date.now()-s.t<500){if(s.c)act('toggle');else wakeText()}
 });
 
-let flashTimer=null;
 async function cycleRepeat(){
  if(state.id===null)return;
  const next={off:'context',context:'track',track:'off'}[state.repeat||'off'],before=state.repeat;
  state.repeat=next;paint();wakeText();say('');
- $('time').textContent={off:'ループ オフ',context:'全体ループ',track:'1曲ループ'}[next];
- clearTimeout(flashTimer);flashTimer=setTimeout(()=>$('time').textContent='',2000);
  if(demo)return;
  gen++;clearTimeout(timer);
  try{await control('PUT','repeat?state='+next)}catch(e){state.repeat=before;paint();say(e.message)}
@@ -563,9 +640,9 @@ $('sheet').onclick=e=>{if(e.target===$('sheet'))closeList()};
 ['gesturestart','dblclick','contextmenu'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest('input,code'))e.preventDefault()},{passive:false}));
 
 /* ---- 起動 ---- */
-function ui(){$('setup').hidden=true;$('deck').hidden=$('info').hidden=false;document.body.classList.add('player');document.documentElement.classList.add('orbis-player');document.documentElement.classList.toggle('standalone',!!navigator.standalone||matchMedia('(display-mode:standalone), (display-mode:fullscreen)').matches);wakeText()}
+function ui(){$('setup').hidden=true;$('deck').hidden=$('info').hidden=false;document.body.classList.add('player');document.documentElement.classList.add('orbis-player');document.documentElement.classList.toggle('standalone',!!navigator.standalone||matchMedia('(display-mode:standalone), (display-mode:fullscreen)').matches);syncOrientation();wakeText()}
 async function wake(){try{await navigator.wakeLock.request('screen')}catch(e){}}  /* 画面を消さない */
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();poll()}else{if(down&&!down.scrub)cancelGesture();clearTimeout(timer)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();poll()}else{clearArmTap();if(down&&!down.scrub)cancelGesture();clearTimeout(timer)}});
 $('login').onclick=login;$('demo').onclick=startDemo;$('exit').onclick=()=>{$('exit').hidden=true;logout('')};
 (async()=>{
  $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
