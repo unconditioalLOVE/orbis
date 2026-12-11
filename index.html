@@ -221,6 +221,21 @@ body.player .sheet,body.player .sheet *,body.player .panel,body.player .panel *{
 :root.wide #list .shelf-row:not(:first-child)::before{top:-12px}
 /* End B */
 @media(prefers-reduced-motion:reduce){.head .mini-vinyl,.head .shuffle-control{animation:none!important;transition:none!important}}
+/* Night dimmer: a slim rail in the shelf, with an independent full-screen shade. */
+:root{--night-shade:0;--night-level:100%}
+:root.orbis-player{background:color-mix(in srgb,var(--edge) var(--night-level),#000)}
+:root.orbis-player.menu-open{background:color-mix(in srgb,var(--menu-surface) var(--night-level),#000)}
+#night-shade{position:fixed;inset:0;z-index:100;pointer-events:none;background:#000;opacity:var(--night-shade);display:none}
+body.player #night-shade{display:block}
+#brightness{position:relative;flex:none;height:18px;margin:0 2px;cursor:ew-resize;touch-action:none!important;outline:none;--rail-position:100%}
+#brightness::before{content:"";position:absolute;inset:-6px 0 0;pointer-events:auto}
+#brightness .dim-rail{position:absolute;left:4px;right:4px;top:50%;height:1.4px;transform:translateY(-50%);border-radius:1px;background:rgba(255,255,255,.16);pointer-events:none}
+#brightness .dim-fill{position:absolute;left:0;top:0;width:var(--rail-position);height:100%;border-radius:1px;background:rgba(220,216,225,.40)}
+#brightness .dim-knob{position:absolute;left:var(--rail-position);top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:#c7c2ca;box-shadow:0 1px 2px #0004}
+#brightness:focus-visible .dim-knob{outline:1px solid #d2cdd5;outline-offset:3px}
+html.orbis-player .panel.shelf-view,:root.wide.orbis-player .panel.shelf-view{padding-top:6px}
+:root.wide.orbis-player .panel.shelf-view{padding-top:max(6px,env(safe-area-inset-top))}
+:root.turned-cw.orbis-player .panel.shelf-view{padding-top:max(6px,env(safe-area-inset-right))}
 </style>
 </head>
 <body>
@@ -297,11 +312,13 @@ body.player .sheet,body.player .sheet *,body.player .panel,body.player .panel *{
 </main>
 <div class="sheet" id="sheet" hidden>
  <div class="panel">
+  <div id="brightness" role="slider" tabindex="0" aria-label="画面の明るさ" aria-valuemin="5" aria-valuemax="100" aria-valuenow="100" aria-orientation="horizontal" hidden><span class="dim-rail" aria-hidden="true"><span class="dim-fill"></span><span class="dim-knob"></span></span></div>
   <div class="head" id="head" hidden></div>
   <div id="list"></div>
  </div>
 </div>
 </div>
+<div id="night-shade" aria-hidden="true"></div>
 <script>
 const $=id=>document.getElementById(id);
 /* Auto update: compare the deployed HTML with the original, unmodified DOM. */
@@ -351,6 +368,49 @@ const REDIRECT=location.origin+location.pathname;
 const store={get:k=>{try{return localStorage.getItem('record.'+k)}catch(e){return null}},
  set:(k,v)=>{try{localStorage.setItem('record.'+k,v)}catch(e){}},
  del:k=>{try{localStorage.removeItem('record.'+k)}catch(e){}}};
+/* Stored locally; no network or Spotify calls for brightness. */
+const dimmer=$('brightness'),dimRail=dimmer.querySelector('.dim-rail');
+let dimValue=100,dimPointer=null;
+function setBrightness(value,save=false){
+ const n=Number(value);dimValue=Number.isFinite(n)?Math.min(100,Math.max(5,Math.round(n))):100;
+ const root=document.documentElement.style;
+ root.setProperty('--night-shade',String(1-dimValue/100));
+ root.setProperty('--night-level',dimValue+'%');
+ dimmer.style.setProperty('--rail-position',((dimValue-5)/95*100)+'%');
+ dimmer.setAttribute('aria-valuenow',String(dimValue));
+ if(save)store.set('brightness',String(dimValue));
+}
+setBrightness(store.get('brightness')??100);
+function dimAt(e){
+ const rect=dimRail.getBoundingClientRect();
+ // Logical left to right, even with the phone's rotation locked.
+ const fraction=rotation===90?(e.clientY-rect.top)/rect.height:rotation===-90?(rect.bottom-e.clientY)/rect.height:(e.clientX-rect.left)/rect.width;
+ if(Number.isFinite(fraction))setBrightness(5+95*fraction);
+}
+dimmer.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||dimPointer!==null||menuClosing)return;
+ e.preventDefault();e.stopPropagation();dimPointer=e.pointerId;
+ try{dimmer.setPointerCapture(e.pointerId)}catch(err){}
+ dimAt(e);
+});
+dimmer.addEventListener('pointermove',e=>{if(dimPointer===e.pointerId){if(e.cancelable)e.preventDefault();dimAt(e)}});
+function finishDim(e){
+ if(dimPointer!==e.pointerId)return;
+ if(e.type==='pointerup')dimAt(e);
+ dimPointer=null;setBrightness(dimValue,true);
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])dimmer.addEventListener(event,finishDim);
+dimmer.addEventListener('keydown',e=>{
+ let n=dimValue;
+ if(e.key==='ArrowLeft'||e.key==='ArrowDown')n-=1;
+ else if(e.key==='ArrowRight'||e.key==='ArrowUp')n+=1;
+ else if(e.key==='Home')n=5;
+ else if(e.key==='End')n=100;
+ else if(e.key==='PageUp')n+=10;
+ else if(e.key==='PageDown')n-=10;
+ else return;
+ e.preventDefault();setBrightness(n,true);
+});
 const say=t=>$('msg').textContent=t||'';
 const SCOPE='user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read';
 let timer=null,state={id:null,playing:false,pos:0,dur:0,at:0},demo=false,gen=0,dir=1,swap=0,swapping=false,quietTimer=null;
@@ -654,7 +714,7 @@ function row(name,o,onclick){
  b.append(i,n);b.onclick=onclick;$('list').appendChild(b);
 }
 function view(kind){
- menuView=kind;menuClosing=false;$('sheet').hidden=false;document.documentElement.classList.add('menu-open');$('head').hidden=kind==='home';$('head').replaceChildren();$('list').replaceChildren();$('list').scrollTop=0;say('');return ++listReq;
+ menuView=kind;menuClosing=false;dimmer.hidden=kind!=='home';panel.classList.toggle('shelf-view',kind==='home');$('sheet').hidden=false;document.documentElement.classList.add('menu-open');$('head').hidden=kind==='home';$('head').replaceChildren();$('list').replaceChildren();$('list').scrollTop=0;say('');return ++listReq;
 }
 const thumb=images=>images&&images.length?images[images.length-1].url:null;
 async function api(url){
@@ -760,7 +820,7 @@ function dismissMenu(){
 }
 $('sheet').addEventListener('click',e=>{if(Date.now()<menuClickBlock||menuClosing){e.preventDefault();e.stopImmediatePropagation();return}if(e.target===$('sheet'))dismissMenu()},true);
 $('sheet').addEventListener('pointerdown',e=>{
- if(!e.isPrimary||menuClosing||!panel.contains(e.target))return;
+ if(!e.isPrimary||menuClosing||!panel.contains(e.target)||e.target.closest('#brightness'))return;
  panel.getAnimations().forEach(a=>a.cancel());panel.style.transform='';
  const q=logicalPoint(e.clientX,e.clientY);menuGesture={id:e.pointerId,x:q.x,y:q.y,lastY:q.y,scroll:$('list').scrollTop,header:!$('list').contains(e.target),mode:'',distance:0};
 });
