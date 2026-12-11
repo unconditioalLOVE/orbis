@@ -110,6 +110,20 @@ code{display:block;font-size:13px;background:rgba(0,0,0,.4);padding:10px;border-
  body.player #msg{align-self:flex-start}}
 @media (display-mode:standalone){body,main{min-height:100vh}}
 @media (prefers-reduced-motion:reduce){.disc,body.player::before{animation:none}:root{transition:none}}
+
+/* Blend the reserved iOS bottom strip into the visible interface.
+   Keep the viewport dimensions and all interaction geometry unchanged. */
+@media (display-mode:standalone), (display-mode:fullscreen){
+ body.player{background-color:var(--c2)}
+ body.player::after{background:
+  linear-gradient(to bottom,transparent 76%,var(--c2) 100%),
+  radial-gradient(ellipse at 47% 42%,transparent 30%,rgba(0,0,0,.27) 100%)}
+}
+@media (display-mode:standalone) and (max-width:560px), (display-mode:fullscreen) and (max-width:560px){
+ html:has(body.player #sheet:not([hidden])),
+ body.player:has(#sheet:not([hidden])){background-color:#121215}
+ body.player .panel{background:linear-gradient(to bottom,rgba(18,18,21,.96) 0%,#121215 88%)}
+}
 </style>
 </head>
 <body>
